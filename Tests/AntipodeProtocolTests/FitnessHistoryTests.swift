@@ -103,9 +103,12 @@ final class FitnessHistoryTests: XCTestCase {
     }
 
     func testSleepHistoryResponseRoundTrip() throws {
+        // type 0x07 = deep sleep (confirmed: HuaweiSampleProvider.RawTypes).
+        // Timestamp bytes: start=0x65_00_00_00 (unsigned big-endian uint32),
+        // duration=90 minutes (0x00, 0x5A) -> 5400 seconds.
         let sub = HuaweiTLV()
-            .put(0x04, UInt8(2)) // type (meaning not confirmed — see doc comment)
-            .put(0x05, [0xAA, 0xBB, 0xCC, 0xDD])
+            .put(0x04, UInt8(0x07))
+            .put(0x05, [0x65, 0x00, 0x00, 0x00, 0x00, 0x5A])
 
         let container = HuaweiTLV()
             .put(0x02, Int16(1))
@@ -116,8 +119,26 @@ final class FitnessHistoryTests: XCTestCase {
         let parsed = try FitnessSleepHistoryResponse.parse(response)
         XCTAssertEqual(parsed.number, 1)
         XCTAssertEqual(parsed.samples.count, 1)
-        XCTAssertEqual(parsed.samples[0].type, 2)
-        XCTAssertEqual(parsed.samples[0].rawTimestamp, [0xAA, 0xBB, 0xCC, 0xDD])
+        XCTAssertEqual(parsed.samples[0].stage, .deep)
+        XCTAssertEqual(parsed.samples[0].startTimestamp, 0x65000000)
+        XCTAssertEqual(parsed.samples[0].durationSeconds, 90 * 60)
+    }
+
+    func testSleepStageLightConfirmed() {
+        XCTAssertEqual(HuaweiSleepStage(rawValue: 0x06), .light)
+    }
+
+    func testSleepStageUnrecognizedFallsThroughToUnknown() {
+        // Matches upstream: anything other than 0x06/0x07 is
+        // ActivityKind.UNKNOWN in Gadgetbridge too, not a gap specific
+        // to this port.
+        XCTAssertEqual(HuaweiSleepStage(rawValue: 0x01), .unknown(0x01))
+    }
+
+    func testSleepSampleWrongTimestampLengthThrows() {
+        XCTAssertThrowsError(try FitnessSleepSample.parse(type: 0x06, rawTimestamp: [0x01, 0x02, 0x03])) { error in
+            XCTAssertEqual(error as? FitnessHistoryParseError, .truncatedValue(tag: 0x05))
+        }
     }
 
     func testCountResponseRoundTrip() throws {

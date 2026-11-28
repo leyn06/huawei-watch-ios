@@ -196,19 +196,73 @@ public struct FitnessStepSample: Equatable {
     }
 }
 
-/// One sleep-history sub-container. **Deliberately incomplete, matching
-/// upstream**: Gadgetbridge's own `SleepResponse.SubContainer` reads
-/// `timestamp` as raw, undecoded bytes (`getBytes(0x05)`) rather than
-/// computing an actual Unix timestamp the way the step response does —
-/// there's no existing reference for what that byte layout means, so
-/// this port doesn't invent one either. `type` is presumed to be a
-/// sleep-stage classification (awake/light/deep/REM or similar) by
-/// analogy with other fitness trackers, but that mapping isn't
-/// confirmed anywhere in the source read so far — flagging rather than
-/// guessing.
+/// Sleep-stage classification for a `FitnessSleepSample`, confirmed
+/// against Gadgetbridge's own `HuaweiSampleProvider.RawTypes` /
+/// `normalizeType` — **not** against the Huawei protocol's own
+/// documentation (there isn't any). Only `light`/`deep` are mapped
+/// anywhere in Gadgetbridge itself; any other raw byte value is
+/// collapsed to `ActivityKind.UNKNOWN` on the Gadgetbridge side too, so
+/// `.unknown` here isn't a gap in this port specifically — it's the
+/// actual extent of what's confirmed. In particular, no REM or "awake"
+/// code is known; the device likely reports more granularity than
+/// Gadgetbridge currently decodes, but what those byte values are has
+/// to come from real device captures, not more source-reading.
+public enum HuaweiSleepStage: Equatable {
+    case light
+    case deep
+    case unknown(UInt8)
+
+    public init(rawValue: UInt8) {
+        switch rawValue {
+        case 0x06: self = .light
+        case 0x07: self = .deep
+        default: self = .unknown(rawValue)
+        }
+    }
+
+    public var rawValue: UInt8 {
+        switch self {
+        case .light: return 0x06
+        case .deep: return 0x07
+        case .unknown(let v): return v
+        }
+    }
+}
+
+/// One sleep-history sub-container. `startTimestamp`/`durationSeconds`
+/// are decoded from the 6 raw timestamp bytes at tag `0x05`, confirmed
+/// against `GetSleepDataRequest.processResponse` upstream (not just
+/// `SleepResponse.SubContainer`, which only stores them raw): bytes
+/// 0-3 are a big-endian Unix timestamp, bytes 4-5 are a big-endian
+/// duration *in minutes* (converted to seconds here to match this
+/// project's other timestamp fields, which are all in seconds).
+/// Earlier versions of this port left these bytes undecoded because
+/// the only file read at the time (`FitnessData.java`) doesn't show
+/// the decoding — it lives one layer up, in the request class that
+/// consumes the parsed packet.
 public struct FitnessSleepSample: Equatable {
-    public let type: UInt8
-    public let rawTimestamp: [UInt8]
+    public let stage: HuaweiSleepStage
+    public let startTimestamp: Int
+    public let durationSeconds: Int
+
+    /// Decodes the 6-byte raw timestamp field (tag `0x05`) plus the
+    /// `type` byte (tag `0x04`) into a sample. Each byte is treated as
+    /// unsigned here, matching upstream's `(b >= 0) ? b : (b & 0xFF)`
+    /// (Java bytes are signed; Swift's `UInt8` already isn't, so no
+    /// equivalent guard is needed on this side).
+    public static func parse(type: UInt8, rawTimestamp: [UInt8]) throws -> FitnessSleepSample {
+        guard rawTimestamp.count == 6 else {
+            throw FitnessHistoryParseError.truncatedValue(tag: 0x05)
+        }
+        let start = (Int(rawTimestamp[0]) << 24) | (Int(rawTimestamp[1]) << 16)
+            | (Int(rawTimestamp[2]) << 8) | Int(rawTimestamp[3])
+        let durationMinutes = (Int(rawTimestamp[4]) << 8) | Int(rawTimestamp[5])
+        return FitnessSleepSample(
+            stage: HuaweiSleepStage(rawValue: type),
+            startTimestamp: start,
+            durationSeconds: durationMinutes * 60
+        )
+    }
 }
 
 /// Note: this TLV-based sleep summary is a *different* feature from
@@ -287,9 +341,8 @@ public enum FitnessStepHistoryResponse {
 /// Parses a `FitnessData.MessageData.SleepResponse`: container tag
 /// `0x81` holds the record count (`0x02`), wrapping a list of
 /// sub-containers (`0x83`, each holding a `type` byte at `0x04` and the
-/// still-undecoded raw timestamp bytes at `0x05` — see
-/// `FitnessSleepSample`'s doc comment for why that stays raw here,
-/// matching upstream).
+/// 6-byte timestamp/duration field at `0x05` that
+/// `FitnessSleepSample.parse` decodes).
 public enum FitnessSleepHistoryResponse {
     public struct Parsed: Equatable {
         public let number: Int16
@@ -304,7 +357,7 @@ public enum FitnessSleepHistoryResponse {
         let samples = try subContainers.map { sub -> FitnessSleepSample in
             let type = try sub.byte(0x04)
             let rawTimestamp = try sub.bytes(0x05)
-            return FitnessSleepSample(type: type, rawTimestamp: rawTimestamp)
+            return try FitnessSleepSample.parse(type: type, rawTimestamp: rawTimestamp)
         }
         return Parsed(number: number, samples: samples)
     }
