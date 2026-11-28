@@ -309,3 +309,44 @@ public enum FitnessSleepHistoryResponse {
         return Parsed(number: number, samples: samples)
     }
 }
+
+/// `FitnessData.FitnessTotals` (`0x07`/`0x03`) — running totals (steps,
+/// calories, distance), summed across however many sub-containers the
+/// device reports (Gadgetbridge sums rather than assumes exactly one —
+/// presumably one per activity type or per day bucket; the upstream
+/// source doesn't say which, so this port doesn't claim more than it
+/// confirms either). Lighter-weight than the per-minute history in
+/// `FitnessStepHistoryResponse` when only a current total is needed.
+public enum FitnessTotalsResponse {
+    public struct Parsed: Equatable {
+        public let totalSteps: Int
+        public let totalCalories: Int
+        public let totalDistance: Int
+    }
+
+    /// `FitnessData.FitnessTotals.Request` upstream: an empty marker
+    /// TLV (tag `0x01`, no value) — the whole request is just "which
+    /// service/command", nothing else to configure.
+    public static let requestPayload: [UInt8] = HuaweiTLV().put(0x01).serialize()
+
+    public static func parse(_ tlv: HuaweiTLV) throws -> Parsed {
+        let container = try tlv.object(0x81)
+        let subContainers = container.objects(0x83)
+
+        var totalSteps = 0
+        var totalCalories = 0
+        var totalDistance = 0
+        for sub in subContainers {
+            if sub.contains(0x05) {
+                totalSteps += Int(try sub.int32(0x05))
+            }
+            if sub.contains(0x06) {
+                totalCalories += Int(try sub.int16(0x06))
+            }
+            if sub.contains(0x07) {
+                totalDistance += Int(try sub.int32(0x07))
+            }
+        }
+        return Parsed(totalSteps: totalSteps, totalCalories: totalCalories, totalDistance: totalDistance)
+    }
+}

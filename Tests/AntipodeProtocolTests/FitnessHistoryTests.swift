@@ -141,4 +141,34 @@ final class FitnessHistoryTests: XCTestCase {
         let inner = try parsed.object(0x81)
         XCTAssertEqual(try inner.int16(0x02), 7)
     }
+
+    // MARK: - FitnessTotals
+
+    func testFitnessTotalsRequestPayloadIsEmptyMarker() throws {
+        let parsed = try HuaweiTLV().parse(FitnessTotalsResponse.requestPayload)
+        XCTAssertTrue(parsed.contains(0x01))
+    }
+
+    func testFitnessTotalsSumsAcrossSubContainers() throws {
+        // Two sub-containers (e.g. two activity types) that should be summed,
+        // one of which is missing the distance field entirely.
+        let sub1 = HuaweiTLV()
+            .put(0x05, Int32(1000))
+            .put(0x06, Int16(50))
+            .put(0x07, Int32(700))
+        let sub2 = HuaweiTLV()
+            .put(0x05, Int32(234))
+            .put(0x06, Int16(12))
+            // no 0x07 here — distance missing for this sub-container
+
+        let container = HuaweiTLV()
+            .put(0x83, object: sub1)
+            .put(0x83, object: sub2)
+        let response = HuaweiTLV().put(0x81, object: container)
+
+        let parsed = try FitnessTotalsResponse.parse(response)
+        XCTAssertEqual(parsed.totalSteps, 1234)
+        XCTAssertEqual(parsed.totalCalories, 62)
+        XCTAssertEqual(parsed.totalDistance, 700)
+    }
 }
