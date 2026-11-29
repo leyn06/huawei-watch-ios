@@ -13,7 +13,8 @@
 //
 // Load-bearing constraint: this file must never `import HealthKit`.
 // HealthKit doesn't exist on macOS at all (unlike CryptoKit, which is the
-// reason the crypto port's CI runs on macos-14) — only iOS/watchOS/
+// reason the crypto port's CI runs on macOS — currently macos-15; macos-14
+// was retired by GitHub after that port landed) — only iOS/watchOS/
 // visionOS. A file that imports it can't be built by `swift test` on any
 // runner this package could plausibly use. Keeping this file free of that
 // import is what keeps it testable at all.

@@ -16,13 +16,14 @@ not a port.
 
 ## A platform constraint that shapes the whole design
 
-`Crypto.swift` (the active Antipode request) hit a real problem: it needs
-CryptoKit/CommonCrypto, which don't exist on Linux, so its CI had to move to
-`macos-14`. HealthKit has the same kind of constraint, but worse: **HealthKit
-doesn't exist on macOS at all** — it's iOS/watchOS/visionOS only. A file that
-`import HealthKit` cannot be built by `swift test` on *any* CI runner this
-package could plausibly use, `macos-14` included, because `swift test`
-builds for the host platform, not for iOS.
+`Crypto.swift` (ported in the now-merged crypto-port request) hit a real
+problem: it needs CryptoKit/CommonCrypto, which don't exist on Linux, so its
+CI had to move to macOS (`macos-15` as of this writing — `macos-14` was
+retired by GitHub shortly after that PR landed). HealthKit has the same kind
+of constraint, but worse: **HealthKit doesn't exist on macOS at all** — it's
+iOS/watchOS/visionOS only. A file that `import HealthKit` cannot be built by
+`swift test` on *any* CI runner this package could plausibly use, macOS
+included, because `swift test` builds for the host platform, not for iOS.
 
 That means HealthKit-facing code can't live in `AntipodeProtocol` the way
 everything else in this package does, with full XCTest coverage. The design

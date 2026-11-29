@@ -8,7 +8,11 @@ jobs:
   swift-test:
     # CryptoKit / CommonCrypto (used by Crypto.swift) are Apple-only, so this
     # package is tested on macOS, not Linux. See RESEARCH.md section 4.
-    runs-on: macos-14
+    # macos-14 was retired by GitHub on 2026-11-02 (jobs cancelled within a
+    # second, "configuration ... is not supported") — macos-15 is the
+    # current stable replacement label (vs. macos-latest/macos-26, which
+    # will move again without warning when GitHub repoints "latest").
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Swift version
