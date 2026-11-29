@@ -13,7 +13,7 @@ final class FitnessHistoryTests: XCTestCase {
         //         | heartRate(0x40) | hasBitmap2(0x80)
         // bitmap2 = spo2(0x01)
         let data: [UInt8] = [
-            0x02 | 0x04 | 0x08 | 0x40 | 0x80, // bitmap1
+            0xCE, // bitmap1 = 0x02|0x04|0x08|0x40|0x80
             0x01,                              // bitmap2
             0x04, 0xD2,                        // steps = 1234 (2-byte)
             0x00, 0x38,                        // calories = 56 (2-byte)
@@ -35,7 +35,7 @@ final class FitnessHistoryTests: XCTestCase {
         // bitmap1 = 0x01 | 0x10 | 0x20 (none of these are assigned a
         // named field; 0x20 is single-byte, 0x01/0x10 are 2-byte).
         let data: [UInt8] = [
-            0x01 | 0x10 | 0x20,
+            0x31, // bitmap1 = 0x01|0x10|0x20
             0x00, 0x7B, // bit 0x01 -> 123 (2-byte)
             0x00, 0x64, // bit 0x10 -> 100 (2-byte)
             55,         // bit 0x20 -> 55 (1-byte)

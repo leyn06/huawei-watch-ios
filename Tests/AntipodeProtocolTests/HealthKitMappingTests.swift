@@ -8,7 +8,7 @@ final class HealthKitMappingTests: XCTestCase {
     func testStepSampleAllFieldsMapToFiveExportSamples() throws {
         let sample = try FitnessStepSample.parse(
             data: [
-                0x02 | 0x04 | 0x08 | 0x40 | 0x80, // bitmap1: steps|calories|distance|heartRate|hasBitmap2
+                0xCE, // bitmap1 = 0x02|0x04|0x08|0x40|0x80: steps|calories|distance|heartRate|hasBitmap2
                 0x01,                              // bitmap2: spo2
                 0x04, 0xD2, // steps = 1234
                 0x00, 0x38, // calories = 56
