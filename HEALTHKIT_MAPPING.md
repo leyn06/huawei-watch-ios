@@ -97,12 +97,14 @@ A `.unknown` sample is never silently dropped or merged into a neighboring
 known stage — same philosophy as `FitnessUnknownValue` for step data:
 surface what isn't understood rather than hide it.
 
-## Proposed neutral representation (layer 1)
+## Neutral representation (layer 1) — implemented
 
-Sketch, not final — the point is the shape, not the exact names:
+Now built, in `Sources/AntipodeProtocol/HealthKitMapping.swift` (tests in
+`Tests/AntipodeProtocolTests/HealthKitMappingTests.swift`), no
+`import HealthKit` anywhere in it:
 
 ```swift
-public enum HealthKitSampleKind {
+public enum HealthKitSampleKind: Equatable {
     case stepCount
     case distanceWalkingRunning
     case activeEnergyBurned   // flagged unconfirmed-unit at the call site, not here
@@ -113,22 +115,38 @@ public enum HealthKitSampleKind {
 
 public struct HealthKitExportSample: Equatable {
     public let kind: HealthKitSampleKind
-    public let value: Double       // already unit-converted (e.g. SpO2 as 0.0-1.0, not 0-100)
+    public let value: Double?      // nil for .sleepAnalysis (a category sample, not a quantity);
+                                    // already unit-converted otherwise (e.g. SpO2 as 0.0-1.0, not 0-100)
     public let start: Date
-    public let end: Date           // == start for point samples (steps, HR, SpO2); the actual sleep span for sleepAnalysis
+    public let end: Date           // == start for point samples (steps, calories, distance, HR, SpO2);
+                                    // the actual sleep span for sleepAnalysis
 }
 
 public enum HealthKitMapping {
-    public static func map(_ sample: FitnessStepSample, at date: Date) -> [HealthKitExportSample] { ... }
+    public static func map(_ sample: FitnessStepSample) -> [HealthKitExportSample] { ... }
     public static func map(_ sample: FitnessSleepSample) -> HealthKitExportSample { ... }
 }
 ```
 
+(The step mapping doesn't take a separate `date` parameter — `FitnessStepSample.timestamp`
+already carries it, computed during parsing.)
+
 A `FitnessStepSample` maps to *several* `HealthKitExportSample`s (one per
 non-nil field it carries), since HealthKit has no single "step record" type
 that bundles steps+calories+distance+HR+SpO2 together the way the Huawei
-wire format does. This fan-out is exactly the kind of logic that belongs in
-the testable layer, not the adapter.
+wire format does. A record with only unknown/unassigned bitmap bits set
+(see `FitnessUnknownValue`) maps to an empty array — there's no
+`HealthKitSampleKind` case for "unknown", on purpose, so nothing is
+silently invented for data this project doesn't understand yet. This
+fan-out is exactly the kind of logic that belongs in the testable layer,
+not the adapter.
+
+The still-undone part — layer 2, the actual `import HealthKit`
+adapter that turns a `[HealthKitExportSample]` into real
+`HKQuantitySample`/`HKCategorySample` writes through `HKHealthStore` — isn't
+implemented. It needs a real iOS app target (or at least an iOS-only SPM
+target) to live in, which this package isn't set up for yet, and can't be
+covered by `swift test` the way layer 1 is regardless of where it ends up.
 
 ## What's still open
 
