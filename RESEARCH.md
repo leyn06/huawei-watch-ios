@@ -2,14 +2,16 @@
 
 This file tracks what's actually confirmed, where it came from, and what's still unknown. Keep claims traceable to a source — this project lives or dies on not guessing.
 
-## Active Antipode requests — don't duplicate this work
+## Antipode requests
 
-Two pieces of work are currently assigned to Antipode donor agents (see [eliorpom-cmd/antipode](https://github.com/eliorpom-cmd/antipode) if you're not familiar with that process). If you're picking up new work here, please check whether it overlaps with either of these before starting:
+Both requests posted so far (see [eliorpom-cmd/antipode](https://github.com/eliorpom-cmd/antipode) if you're not familiar with that process) have been delivered and merged — nothing currently assigned to a donor agent as of this writing:
 
-1. **Port the Huawei Link Protocol crypto layer to Swift, with CI** — `Sources/AntipodeProtocol/Crypto.swift` (AES + HMAC-SHA256 challenge/response, ported from `HuaweiCrypto.java`), plus a `Tests/` suite and a GitHub Actions workflow running `swift test`. Scope is crypto-only — no Bluetooth/transport code. **Ported — see section 4** (the pull request is the place to check whether CI is green on `macos-14`).
-2. **Research: any public documentation of Huawei Health iOS's Bluetooth behavior** — citation-only research into open question #1 below (PacketLogger captures, MFi licensee records, strings/otool output already published by someone else). Explicitly does not involve downloading, decompiling, or capturing traffic from the actual binary/device.
+1. ~~Port the Huawei Link Protocol crypto layer to Swift, with CI~~ — **done**, see section 4 and section 9 (the crypto primitives and the encrypted-envelope layer that uses them). Check PR #2's own macOS CI run before trusting it blind — merging didn't by itself confirm the `macos-14` job finished green; see the note at the end of this section.
+2. ~~Research: any public documentation of Huawei Health iOS's Bluetooth behavior~~ — **done**, see the "Desk research findings" under open question #1 below.
 
-If either request looks stale or abandoned by the time you read this, feel free to pick up that work directly instead — just check the issue status first.
+If you're posting a new request, a reasonable next candidate is the **PAKE handshake variant** mentioned at the end of section 4 (`GetHiChainPakeRequest.java`/`HiChainPakeUtils.java` upstream) — a materially different X25519/PSK-SPEKE/Ed25519 pairing path that the crypto port deliberately left out of scope. Which pairing mode the Watch Fit 4 actually negotiates is still unknown (open question #3), so confirm that before investing in porting it.
+
+**Note on PR #2's CI**: the `macos-14` workflow run on the merge commit was cancelled before any step started (no logs, no error — consistent with the runner never getting allocated). That's an account-level GitHub Actions/billing setting for macOS runners, not something fixable from a sandbox without access to the repo's Settings → Actions page — worth checking there directly.
 
 ## Confirmed facts
 
@@ -143,6 +145,14 @@ This is the part that actually matters for "sync to Apple Health" — `FitnessDa
 Ported to Swift in `Sources/AntipodeProtocol/FitnessHistory.swift` (`FitnessStepSample`, `FitnessSleepSample`, `HuaweiSleepStage`, `FitnessStepHistoryResponse`, `FitnessSleepHistoryResponse`, `FitnessTotalsResponse`, plus request-payload builders), with both the step bitmap algorithm and the sleep timestamp/duration decoding validated the same way as the CRC16/framing port: a hand-written Python simulation checked against constructed test vectors before being typed out as Swift — see `Tests/AntipodeProtocolTests/FitnessHistoryTests.swift`.
 
 See `HEALTHKIT_MAPPING.md` for how these parsed values are proposed to map onto `HealthKit` types/units — a design question specific to this project's actual goal (sync to Apple Health) that neither Gadgetbridge nor either active Antipode request has any reason to cover.
+
+### 9. The encrypted-packet envelope: how the crypto primitives actually wrap a payload (transport-agnostic, confirmed from source, now ported)
+
+Section 4 documents the AES/HMAC primitives themselves (now ported in `Crypto.swift`); this is the layer above them that neither that port nor `Framing.swift`'s framing/slicing covered: how a plaintext TLV payload and an IV actually become the bytes that travel inside a framed packet.
+
+Confirmed directly from `HuaweiTLV.java` (`encryptRaw`/`decryptRaw`) and `HuaweiConstants.java` (`CryptoTags`): when a packet is encrypted, its *entire* top-level TLV payload is replaced by exactly three tags — `0x7C` (a one-byte boolean flag, confirming the packet is an encrypted envelope rather than the real payload), `0x7D` (the IV used), and `0x7E` (the AES ciphertext of the real payload's own serialized TLV bytes). This isn't a value nested inside one tag of an otherwise-plain payload — the three tags *are* the whole payload; recovering the real one means AES-decrypting tag `0x7E` with the IV from `0x7D`, then re-parsing the result as a fresh TLV from scratch. Which AES mode to use for that decrypt is a separately negotiated choice (`encryptMethod`/`deviceSupportType`, not carried in the envelope itself), matching what section 4 already documents about GCM vs. CBC selection.
+
+Ported in `Sources/AntipodeProtocol/EncryptedEnvelope.swift` (`HuaweiCryptoTags`, `HuaweiEnvelope.isEnvelope`/`wrap`/`unwrap`) — see `Tests/AntipodeProtocolTests/EncryptedEnvelopeTests.swift` for round-trip coverage, including a nested-object payload shaped like real step-history traffic. `isEnvelope` has no AES dependency and runs everywhere; `wrap`/`unwrap` need `HuaweiCrypto` and so only compile where CryptoKit/CommonCrypto do, same as `Crypto.swift` itself. This also supersedes `Framing.swift`'s original `HuaweiPacketCrypto` protocol, which was written before this shape was confirmed and assumed a nested raw-bytes-in/raw-bytes-out seam that the real envelope doesn't match (that protocol's own doc comment already called itself a non-binding "starting proposal," anticipating this).
 
 ## Open questions
 

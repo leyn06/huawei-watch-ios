@@ -18,16 +18,18 @@
 // General Public License v3.0 or later. See /LICENSE at the repository
 // root for the full license text.
 //
-// NOTE: this file deliberately does NOT implement encryption/decryption.
-// `HuaweiPacketCrypto` below is a seam: whichever TLV element is tagged
-// 0x7C (encrypted-envelope flag) still needs a real AES/HMAC-SHA256
-// implementation plugged in, which is the subject of a currently-active
-// Antipode request ("Port Huawei Link Protocol crypto layer to Swift +
-// CI") — see RESEARCH.md. A `HuaweiPacketCrypto` conformance from that
-// work can be passed into the types below once it lands; nothing here
-// should be duplicated by that work, and nothing here depends on it
-// existing yet (reassembly/serialization work on the *framing* bytes
-// regardless of what's inside the TLV payload).
+// NOTE: this file deliberately does NOT implement encryption/decryption —
+// that's EncryptedEnvelope.swift (the three-tag 0x7C/0x7D/0x7E envelope)
+// plus Crypto.swift (the AES/HMAC primitives underneath it). An earlier
+// version of this file had a speculative `HuaweiPacketCrypto` seam here,
+// written before either of those existed; it assumed a nested
+// raw-bytes-in/raw-bytes-out shape that turned out not to match the real
+// envelope (confirmed from `HuaweiTLV.java`: the three tags replace a
+// packet's whole TLV payload, not a value nested inside one tag of it),
+// so it's been removed rather than left to mislead — see RESEARCH.md
+// section 9. Framing stays agnostic either way: reassembly/serialization
+// here works on the framing bytes regardless of whether the TLV payload
+// inside them is an encrypted envelope or a plaintext one.
 //
 // Validated against a hand-written Python simulation before being typed
 // out here (unsliced round-trip, multi-slice round-trip with a 600-byte
@@ -238,30 +240,6 @@ public final class HuaweiPacketReassembler {
         )
         return (packet, leftover)
     }
-}
-
-/// The interface the not-yet-ported crypto layer is expected to satisfy
-/// (Antipode request: "Port Huawei Link Protocol crypto layer to Swift +
-/// CI" — see `RESEARCH.md`), so that anything built against this framing
-/// layer in the meantime doesn't need to change shape once that lands.
-/// Based on `HuaweiCrypto.java` upstream: an AES encrypt/decrypt pair,
-/// keyed by material derived during the pairing handshake (HMAC-SHA256
-/// challenge/response, mixed with the device's Bluetooth MAC address and
-/// a static embedded secret).
-///
-/// This describes *shape* only, not a rigid mandate — it does not decide
-/// CryptoKit vs. CommonCrypto, GCM vs. CBC, or exactly how key material
-/// is supplied, all of which is the crypto-port request's call to make.
-/// Treat this as a starting proposal for the seam between framing and
-/// crypto, not a contract that PR is required to match exactly.
-public protocol HuaweiPacketCrypto {
-    /// Encrypts a plaintext TLV payload for a packet whose outer TLV tag
-    /// (`0x7C` upstream) marks it as needing encryption.
-    func encrypt(_ plaintext: [UInt8]) throws -> [UInt8]
-
-    /// Decrypts bytes previously produced by `encrypt(_:)` — or received
-    /// from the device — back into the plaintext TLV payload.
-    func decrypt(_ ciphertext: [UInt8]) throws -> [UInt8]
 }
 
 /// Builds outgoing packets: wraps a serviceId/commandId/payload (payload
