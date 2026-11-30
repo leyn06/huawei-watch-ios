@@ -1,14 +1,34 @@
+[🇫🇷 Lire en français](./README.fr.md)
+
 # Antipode
+
+![Tests](https://github.com/leyn06/huawei-watch-ios/actions/workflows/test.yml/badge.svg)
 
 An independent, open-source iOS client for Huawei fitness wearables (starting with the **Huawei Watch Fit 4**) — in the spirit of [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge), which does the same job on Android.
 
 Goal: talk to the watch directly from your own iPhone app — read health data in real time, write it straight into Apple HealthKit, and (where the transport allows it) handle on-watch actions like quick-reply messages — without depending on the official Huawei Health app.
 
-## Status: pre-alpha / research phase
+## Status: protocol research + Swift port in progress, no app yet
 
-There is no working app yet. We are at the "figure out whether this is even possible, and how" stage. See [`RESEARCH.md`](./RESEARCH.md) for what is confirmed so far and open questions.
+Nobody has connected this code to a real watch over Bluetooth yet. What exists is a from-scratch Swift port of the Huawei Link Protocol's transport-agnostic layers — built and validated piece by piece, each one covered by its own XCTest suite, with CI running on every push. See [`RESEARCH.md`](./RESEARCH.md) for what's confirmed so far (with sources) and what's still open.
 
-**The current blocker:** the Watch Fit 4 talks to Android over classic Bluetooth (BR/RFCOMM), which iOS apps cannot use without Apple's MFi accessory certification — see RESEARCH.md for details and the workaround we're investigating (`#1` in [open questions](./RESEARCH.md#open-questions)).
+**The still-unresolved blocker:** whether the Watch Fit 4 exposes a Bluetooth path iOS apps can actually use at all — classic Bluetooth (which the watch uses on Android) is walled off from third-party iOS apps without Apple MFi accessory certification. See [open question #1](./RESEARCH.md#open-questions) in `RESEARCH.md`.
+
+## What's been built so far
+
+Everything below is transport-agnostic: pure Swift that encodes, decodes, or sequences bytes, with no Bluetooth code anywhere yet (that's blocked on the question above). Each file has a matching test suite in `Tests/AntipodeProtocolTests/`.
+
+- **`TLV.swift`** — the tag-length-value encoding every packet's payload is built from.
+- **`Framing.swift`** — the wire framing around that payload: magic byte, length, multi-packet slicing, CRC16.
+- **`Crypto.swift`** — the AES-GCM/CBC, HMAC-SHA256, PBKDF2 and key-derivation primitives (CryptoKit + CommonCrypto).
+- **`EncryptedEnvelope.swift`** — wraps and unwraps the three-tag envelope that sits between a plaintext TLV payload and the crypto primitives above.
+- **`Commands.swift`** — the full service/command ID map, transcribed directly from source.
+- **`PairingSequence.swift`** — the order of operations for pairing and configuring a device (link params → device status → HiChain or simple auth → the post-bond configuration queue), as pure, testable sequencing logic.
+- **`FitnessHistory.swift`** — parses step and sleep history records read back from the watch.
+- **`FitnessConfiguration.swift`** — builds the user-profile and daily-step-goal requests sent to the watch.
+- **`HealthKitMapping.swift`** — maps parsed fitness samples onto HealthKit sample kinds and units (the platform-agnostic half of HealthKit export; see [`HEALTHKIT_MAPPING.md`](./HEALTHKIT_MAPPING.md) for the full design, including what still needs a real iOS target).
+
+CI (`.github/workflows/test.yml`) runs the whole suite on `macos-15` (CryptoKit/CommonCrypto require a real Apple platform) on every push to `main`.
 
 ## Why this project exists
 
@@ -24,9 +44,15 @@ This is an **interoperability** project: reading and acting on data from a devic
 
 ## Project layout
 
-- `RESEARCH.md` — protocol findings, confirmed facts (with sources), and the open questions blocking progress.
-- `Sources/AntipodeProtocol/` — transport-agnostic Swift port of the Huawei Link Protocol packet format (TLV encoding), ported from Gadgetbridge's Java implementation. No Bluetooth code yet — see RESEARCH.md for why.
-- `CONTRIBUTING.md` — how to help, especially with the open research questions.
+- [`RESEARCH.md`](./RESEARCH.md) — protocol findings, confirmed facts (with sources), and the open questions blocking progress.
+- [`HEALTHKIT_MAPPING.md`](./HEALTHKIT_MAPPING.md) — how parsed fitness data is designed to map onto Apple HealthKit types and units.
+- `Sources/AntipodeProtocol/` — the transport-agnostic Swift port described above.
+- `Tests/AntipodeProtocolTests/` — the XCTest suite covering every ported piece.
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md) — how to help, especially with the open research questions.
+
+## Community contributions
+
+This project also takes contributions from donor agents through the [Antipode](https://github.com/eliorpom-cmd/antipode) platform. Two requests have been posted and merged so far: porting the Huawei Link Protocol crypto layer to Swift (with CI), and researching any public documentation of Huawei Health iOS's Bluetooth behavior. See the "Antipode requests" section at the top of `RESEARCH.md` for what's a reasonable next request.
 
 ## Credits
 

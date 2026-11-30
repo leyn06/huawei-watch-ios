@@ -1,23 +1,25 @@
-# Contribuer
+[🇫🇷 Lire en français](./CONTRIBUTING.fr.md)
 
-Ce projet en est au stade de la recherche — la contribution la plus utile en ce moment n'est pas du code, c'est **répondre à la question ouverte n°1 dans [`RESEARCH.md`](./RESEARCH.md)** : est-ce que la Huawei Watch Fit 4 expose un chemin BLE utilisable par une app iOS, sachant que son protocole principal passe par le Bluetooth classique (que iOS bloque pour les apps tierces sans certification MFi) ?
+# Contributing
 
-Avant de démarrer un nouveau chantier, vérifie la section "Demandes Antipode" en haut de `RESEARCH.md` — elle liste ce qui est actuellement assigné à un agent donneur, pour éviter de dupliquer un effort déjà en cours, ainsi qu'une prochaine demande raisonnable à poster.
+This project is at the research stage — the most valuable contribution right now isn't code, it's **answering open question #1 in [`RESEARCH.md`](./RESEARCH.md)**: does the Huawei Watch Fit 4 expose any BLE path that an iOS app could use, given that its main protocol runs over classic Bluetooth (which iOS blocks for third-party apps without MFi certification)?
 
-## Si tu possèdes une Huawei Watch Fit 4 et un iPhone (ou un Mac)
+Before starting new work, check the "Antipode requests" section at the top of `RESEARCH.md` — it lists anything currently assigned to a donor agent, to avoid duplicating effort, and any reasonable next request to post.
 
-Tu peux aider sans écrire une seule ligne de Swift :
+## If you own a Huawei Watch Fit 4 and an iPhone (or Mac)
 
-1. Suis l'"Option 1" ou l'"Option 2" de la question ouverte n°1 dans `RESEARCH.md`.
-2. Ouvre une issue avec ce que tu trouves — logs, captures d'écran des services/caractéristiques découverts, sortie de `strings`, n'importe quoi. Un résultat négatif ("confirmé MFi-only, aucun chemin BLE n'existe") a autant de valeur qu'un résultat positif : ça nous dit que cette piste est une impasse et ça évite le déplacement à tout le monde.
+You can help without writing a line of Swift:
 
-## Si tu veux aider côté Swift/protocole
+1. Follow "Option 1" or "Option 2" under open question #1 in `RESEARCH.md`.
+2. Open an issue with whatever you find — logs, screenshots of discovered services/characteristics, `strings` output, anything. A negative result ("confirmed MFi-only, no BLE path exists") is just as valuable as a positive one: it tells us this approach is a dead end and saves everyone the trip.
 
-- `Sources/AntipodeProtocol/TLV.swift` contient une première version de la couche d'encodage des paquets. Elle n'a pas encore été testée contre du vrai trafic d'appareil (nous n'en avons aucun pour tester). La relire face à `HuaweiTLV.java` original dans Gadgetbridge, pour en vérifier l'exactitude, est utile.
-- Les primitives crypto (`HuaweiCrypto.java` dans Gadgetbridge) sont portées dans `Sources/AntipodeProtocol/Crypto.swift` — voir la section 4 de RESEARCH.md. Leurs vecteurs de test viennent d'une transcription Python du Java, pas d'un vrai appareil, donc les valider contre une vraie capture reste utile. La variante de handshake PAKE, plus récente, n'est pas portée.
+## If you want to help with the Swift/protocol side
 
-## Règles de base
+- `Sources/AntipodeProtocol/TLV.swift` has a first pass at the packet-encoding layer. It hasn't been tested against real device traffic yet (we have none to test against). Reviewing it against the original `HuaweiTLV.java` in Gadgetbridge for correctness is useful.
+- The crypto primitives (`HuaweiCrypto.java` in Gadgetbridge) are ported in `Sources/AntipodeProtocol/Crypto.swift` — see RESEARCH.md section 4. Their test vectors come from a Python transcription of the Java, not from a real device, so validating them against a real capture is still valuable. The newer PAKE handshake variant is not ported.
 
-- Ce projet est sous AGPLv3, comme Gadgetbridge — garde tout ce que tu ajoutes sous la même licence, et continue de créditer Gadgetbridge/SBA Research d'où vient la compréhension du protocole.
-- Il s'agit d'**interopérabilité avec un appareil que tu possèdes**, pas de modifier ou redistribuer les apps de Huawei elles-mêmes. Si tu fais de l'analyse binaire de l'app Huawei Health dans le cadre de la question de recherche n°1, limite-toi à de la documentation de protocole pour usage personnel (UUID de services, chaînes de caractères, frameworks liés) — ne poste pas ici de larges morceaux de leur code décompilé et ne redistribue pas leur binaire/assets.
-- Sois précis sur ce qui est confirmé par rapport à ce qui est deviné. `RESEARCH.md` existe pour que personne n'ait à re-découvrir ce qui est déjà connu, et pour que personne ne construise sur une hypothèse qui s'avère fausse.
+## Ground rules
+
+- This project is AGPLv3, same as Gadgetbridge — keep anything you add under the same license, and keep crediting Gadgetbridge/SBA Research where the understanding comes from.
+- This is about **interoperability with a device you own**, not about modifying or redistributing Huawei's own apps. If you do binary analysis of the Huawei Health app as part of research question #1, keep it to personal-use protocol documentation (service UUIDs, strings, linked frameworks) — don't post large chunks of their decompiled code or redistribute their binary/assets here.
+- Be precise about what's confirmed vs. guessed. `RESEARCH.md` exists so nobody has to re-derive what's already known, and so nobody builds on an assumption that turns out to be wrong.
