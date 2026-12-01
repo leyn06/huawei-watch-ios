@@ -1,8 +1,11 @@
 [🇬🇧 Read in English](./README.md)
 
-# Antipode
+# huawei-watch-ios
 
-![Tests](https://github.com/leyn06/huawei-watch-ios/actions/workflows/test.yml/badge.svg)
+[![Tests](https://github.com/leyn06/huawei-watch-ios/actions/workflows/test.yml/badge.svg)](https://github.com/leyn06/huawei-watch-ios/actions/workflows/test.yml)
+[![Stars](https://img.shields.io/github/stars/leyn06/huawei-watch-ios)](https://github.com/leyn06/huawei-watch-ios/stargazers)
+[![Forks](https://img.shields.io/github/forks/leyn06/huawei-watch-ios)](https://github.com/leyn06/huawei-watch-ios/network/members)
+[![License](https://img.shields.io/github/license/leyn06/huawei-watch-ios)](./LICENSE)
 
 Un client iOS indépendant et open-source pour les objets connectés de fitness Huawei (en commençant par la **Huawei Watch Fit 4**) — dans l'esprit de [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge), qui fait le même travail sur Android.
 
