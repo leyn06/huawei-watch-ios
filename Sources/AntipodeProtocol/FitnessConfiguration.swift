@@ -96,9 +96,13 @@ public struct HuaweiUserInfo: Equatable {
     /// info.gender != GENDER_UNKNOWN` guard — since some devices may
     /// not accept an explicit "unknown" value.
     public var gender: HuaweiGender?
-    /// Device capability flag (`HuaweiCoordinator.supportsUnknownGender()`
-    /// upstream) — not something this port can determine without a real
-    /// device; the caller supplies it.
+    /// A runtime capability bit, not a per-device-model flag: upstream
+    /// reads this from `HuaweiState.supportsUnknownGender()`, which is
+    /// bit `0x57` of the `expandCapabilities` bitmap negotiated during
+    /// the `ExpandCapability` configuration step (see
+    /// `HuaweiPairingStep.expandCapability` in PairingSequence.swift) —
+    /// not something this port can determine without a real device and
+    /// a completed handshake, so the caller supplies it.
     public var unknownGenderSupported: Bool
     /// VO2max support. `nil` omits both the max and time tags. Note:
     /// Gadgetbridge's own real call site hardcodes this to "not
@@ -107,8 +111,9 @@ public struct HuaweiUserInfo: Equatable {
     /// ever confirmed a real watch accepts it.
     public var vo2: (max: Int32, time: Int32)?
     /// A finer-grained weight, in kilograms, for devices that support
-    /// it (`HuaweiCoordinator.supportsPrecisionWeight()` upstream).
-    /// `nil` omits the tag.
+    /// it. Same mechanism as `unknownGenderSupported` above —
+    /// `HuaweiState.supportsPrecisionWeight()` upstream is bit `0xb3`
+    /// of the same `expandCapabilities` bitmap. `nil` omits the tag.
     public var precisionWeightKg: Double?
 
     public init(
