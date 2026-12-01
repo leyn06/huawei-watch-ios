@@ -15,8 +15,11 @@
 // Crypto.swift/EncryptedEnvelope.swift already cover):
 //
 //     Gadgetbridge — service/devices/huawei/HuaweiSupportProvider.java
-//                    (the initializeDevice*/onAuthenticationSuccess
-//                    methods' call order)
+//                    (initializeDeviceCheckStatus/DealHiChain/HiChainMode/
+//                    HiChainLiteMode/NormalMode/Configure, and
+//                    initializeDynamicServices)
+//                    requests/GetHiChainRequest.java
+//                    packets/DeviceConfig.java (DeviceStatus)
 //     Copyright (C) 2024 Damien Gaignon, Martin.JM and other contributors
 //     https://codeberg.org/Freeyourgadget/Gadgetbridge
 //
@@ -33,8 +36,43 @@
 // which of those pieces. This is pure data/logic — no I/O, no
 // Bluetooth, no transport — so it's fully testable without hardware,
 // same as everything else in this package.
+//
+// This file replaces an earlier, simpler two-way (hiChain vs. simple)
+// model that was written from a prose reading of RESEARCH.md before the
+// underlying Java had been read line-by-line. Reading
+// `HuaweiSupportProvider.java`/`GetHiChainRequest.java` directly
+// surfaced a materially different, three-way branch with different PIN
+// placement and a HiChain exchange that is actually two chained 4-step
+// cycles, not one — see the doc comments below for exactly what
+// changed and why.
 
 import Foundation
+
+/// Which Bluetooth transport/role the device coordinator reports via
+/// `getHuaweiType()`. Only `.ble`/`.aw` change the sequencing logic
+/// below (both get `BondParams`/`Bond` added to the "Normal" branch
+/// that otherwise skips them) — everything else behaves like `.br`.
+/// The Watch Fit 4 is confirmed `.br` (see RESEARCH.md section 3).
+public enum HuaweiDeviceType: Equatable {
+    case br
+    case ble
+    case aw
+    case other
+}
+
+/// Which `GetHiChainRequest` operation a given exchange step belongs
+/// to. `GetHiChainRequest` is a 4-step state machine that can run
+/// *twice* back-to-back: once as `.auth` (operationCode `0x01`, only
+/// on a genuinely first-ever connection, keyed off a user-confirmed
+/// PIN code) and always once as `.bind` (operationCode `0x02`, keyed
+/// off whatever secret key the `.auth` cycle just established, or —
+/// on a reconnect — the secret key from the original pairing). The
+/// `.bind` cycle is the one that ends with `paramsProvider.setSecretKey`
+/// and hands off to post-bond configuration.
+public enum HuaweiHiChainOperation: Equatable {
+    case auth
+    case bind
+}
 
 /// One step in the pairing/configuration sequence. Each case names a
 /// request Gadgetbridge sends during `initializeDevice*`/pairing; see
@@ -45,43 +83,63 @@ public enum HuaweiPairingStep: Equatable {
     case linkParams
     case deviceStatus
 
-    // HiChain / HiChain-Lite secure-pairing branch (DeviceConfigCommand
-    // doesn't carry single ids for these — they're multi-step exchanges;
-    // see RESEARCH.md section 4 for the crypto math itself).
-    case securityNegotiation
-    /// HiChain is a 4-step exchange. `step` is 1-indexed (1...4).
-    case hiChainExchange(step: Int)
-    /// Only present when the device shows a PIN on its own screen for
-    /// the user to confirm — not every pairing needs this.
-    case pinCodeConfirmation
+    /// `GetPincodeRequest` — shown to the user on the *phone* side so
+    /// they can confirm the code the watch is displaying. Appears
+    /// *before* the exchange it gates, not after: see
+    /// `HuaweiAuthMode.hiChain`/`.hiChainLite` below for the exact
+    /// condition each branch uses.
+    case pinCodeRequest
 
-    // Non-HiChain branch, for devices/modes that skip secure pairing.
+    /// `GetSecurityNegotiationRequest` — only sent when `authMode`
+    /// (from the `LinkParams` response) indicates some form of HiChain
+    /// is in play; its `authType` response field is what actually
+    /// decides HiChain-full vs. HiChain-Lite. See
+    /// `HuaweiAuthModeResolver` below.
+    case securityNegotiation
+
+    /// One message of a `GetHiChainRequest` 4-step exchange. `step` is
+    /// 1-indexed (1...4). See `HuaweiHiChainOperation` above for why
+    /// there can be up to two of these cycles back-to-back.
+    case hiChainExchange(operation: HuaweiHiChainOperation, step: Int)
+
+    // Non-HiChain / HiChain-Lite branch requests.
     case auth
     case bondParams
     case bond
 
-    // Post-bond configuration queue. `supportedServices` deliberately
-    // comes last within this first sub-group: Gadgetbridge indirectly
-    // triggers per-service capability requests off the back of it, so
-    // anything that depends on knowing which services are supported
-    // must be requested after it, not before.
-    case batteryLevel
+    // `initializeDeviceConfigure()`'s own queue — always runs once
+    // bonding (or the "already bonded" path) hands off to it.
+    // `supportedServices` is fixed last: Gadgetbridge's own comment
+    // says "MUST BE LAST - it indirectly kicks off
+    // initializeDynamicServices", i.e. everything below this group
+    // depends on knowing which services are supported, which this
+    // step is what discovers.
     case productInfo
     case setTime
+    case batteryLevel
     case supportedServices
 
-    case expandCapability
+    // A curated subset of `initializeDynamicServices()`'s queue — see
+    // `dynamicServicesQueue` below for which upstream requests these
+    // correspond to, in what confirmed relative order, and why most of
+    // upstream's ~45-entry queue isn't reproduced here.
     case acceptAgreements
     case activityType
-    case connectStatus
-    case doNotDisturbSettings
     case wearStatus
+    case connectStatus
+    /// Collapses three upstream requests
+    /// (`GetDndLiftWristTypeRequest`, `SendDndDeleteRequest`,
+    /// `SendDndAddRequest`) into one step; they always run together.
+    case doNotDisturbSettings
     case menstrualCapability
+    /// Collapses two upstream requests
+    /// (`SendNotifyHeartRateCapabilityRequest`,
+    /// `SendNotifyRestHeartRateCapabilityRequest`).
     case heartRateNotifyCapability
     case fitnessUserInfo
-    case fitnessGoal
     case runPaceConfig
     case fitnessThresholds
+    case fitnessGoal
     case notificationCapabilities
     case notificationConstraints
     case activateOnLift
@@ -94,91 +152,252 @@ public enum HuaweiPairingStep: Equatable {
     /// `NotificationsCommand.wearMessagePush` in Commands.swift: this is
     /// not a messaging step, despite the name upstream.
     case wearMessagePushSetting
+
+    /// A runtime capability bitmap, negotiated once service
+    /// 0x01/command 0x37 (`ExpandCapability`) is itself confirmed
+    /// supported — see the doc comments on `HuaweiUserInfo`'s
+    /// `unknownGenderSupported`/`precisionWeightKg` in
+    /// FitnessConfiguration.swift. Kept as a named step for reference,
+    /// but its exact position in the configuration queue hasn't been
+    /// confirmed from source (it wasn't visible in the specific
+    /// `initRequestQueue` lists read from `HuaweiSupportProvider.java`),
+    /// so it's deliberately left out of `dynamicServicesQueue` below
+    /// rather than guessed at.
+    case expandCapability
 }
 
-/// Which secure-pairing path a device negotiates after `deviceStatus`.
-/// Which mode the Watch Fit 4 actually uses is unknown — see
-/// RESEARCH.md open question #3 — so callers building a real connection
-/// must get this from the device's own response, not assume one.
-public enum HuaweiPairingMode: Equatable {
-    /// HiChain / HiChain-Lite, with an optional on-device PIN
-    /// confirmation step.
-    case hiChain(requiresPinConfirmation: Bool)
-    /// The simpler Auth -> BondParams -> Bond sequence used by devices
-    /// or modes that don't negotiate HiChain.
-    case simple
+/// Which secure-pairing branch `HuaweiSupportProvider.initializeDeviceDealHiChain()`
+/// takes. This is a genuine three-way branch, not the hiChain-vs-simple
+/// split this type modeled before: `.normal` is the *only* branch that
+/// skips HiChain negotiation entirely (and even it still conditionally
+/// adds BondParams/Bond — see `bondingSteps(...)` below). Which branch
+/// the Watch Fit 4 actually uses is unknown — see RESEARCH.md open
+/// question #3 — so callers building a real connection must derive
+/// this from the device's own responses via `HuaweiAuthModeResolver`,
+/// not assume one.
+public enum HuaweiAuthMode: Equatable {
+    /// `authMode == 0`. No HiChain negotiation at all.
+    case normal
+    /// `GetSecurityNegotiationRequest`'s `authType` is `0x01` or `0x02`.
+    case hiChainLite
+    /// `authType` is `0x0186A0`, or satisfies `isHiChain3(authType)`
+    /// (`authType` 5 or 6).
+    case hiChain
+}
+
+/// Pure decision logic mirroring `HuaweiSupportProvider`'s
+/// `isHiChain()`/`isHiChainLite()`/`isHiChain3()`/`initializeDeviceDealHiChain()`.
+/// Kept separate from `HuaweiAuthMode` itself so each check can be
+/// tested against the exact byte values upstream branches on, the same
+/// way `HuaweiAuthMode` is kept separate from `HuaweiPairingSequence`.
+public enum HuaweiAuthModeResolver {
+    /// Mirrors `isHiChainLite()`. NOTE: upstream's own comment on this
+    /// method claims it covers authMode "2||3||8", but the method body
+    /// only actually checks `authMode == 0x02` — an unreconciled
+    /// comment-vs-code discrepancy, ported faithfully here (matching
+    /// the code, not the comment) rather than "fixed", since there's no
+    /// way to know from source alone which one upstream actually
+    /// intended. Similar in kind to the `MotionGoal`/`ENCRYPTION_COUNTER_MAX`
+    /// discrepancies already noted elsewhere in RESEARCH.md.
+    public static func isHiChainLite(authMode: Int) -> Bool {
+        authMode == 0x02
+    }
+
+    /// Mirrors `isHiChain()`: true whenever `authMode` calls for *some*
+    /// HiChain negotiation (full or Lite) rather than Normal mode.
+    public static func isHiChain(authMode: Int) -> Bool {
+        authMode == 0x01 || authMode == 0x03 || authMode == 0x04 || isHiChainLite(authMode: authMode)
+    }
+
+    /// Mirrors `isHiChain3()`'s XOR-based check against authType values
+    /// 5 and 6. This is a *different* field than `authMode` above — it
+    /// comes from `GetSecurityNegotiationRequest`'s response, sent only
+    /// once `isHiChain(authMode:)` is already true.
+    public static func isHiChain3(authType: Int) -> Bool {
+        (authType ^ 1) == 4 || (authType ^ 2) == 4
+    }
+
+    /// `authMode == 0` means Normal mode and no `GetSecurityNegotiationRequest`
+    /// is ever sent — this tells a caller whether that request is
+    /// needed before `resolveHiChainVariant(authType:)` can be called.
+    public static func needsSecurityNegotiation(authMode: Int) -> Bool {
+        isHiChain(authMode: authMode)
+    }
+
+    /// Resolves `GetSecurityNegotiationRequest`'s `authType` response
+    /// field into HiChain-full vs. HiChain-Lite. Returns `nil` for an
+    /// `authType` matching neither recognized set — upstream's own
+    /// `initializeDeviceDealHiChain()` has no visible `else` branch for
+    /// that case either, so there is no confirmed behavior to port for
+    /// it; a caller hitting `nil` here is in genuinely unconfirmed
+    /// territory, not a bug in this function.
+    public static func resolveHiChainVariant(authType: Int) -> HuaweiAuthMode? {
+        if authType == 0x0186A0 || isHiChain3(authType: authType) {
+            return .hiChain
+        }
+        if authType == 0x01 || authType == 0x02 {
+            return .hiChainLite
+        }
+        return nil
+    }
 }
 
 /// Builds the ordered sequence of `HuaweiPairingStep`s for a pairing
-/// session, branching on what `deviceStatus` reported.
-///
-/// This intentionally takes already-known facts (is the device already
-/// bonded, which pairing mode did it pick) rather than deciding them —
-/// deciding them means parsing a real `GetDeviceStatusRequest` response,
-/// which depends on the TLV tags in that response and is out of scope
-/// here (nobody has confirmed those tags from source yet). This type is
-/// the ordering logic that sits downstream of that decision.
+/// session.
 public enum HuaweiPairingSequence {
+    /// Mirrors `HuaweiSupportProvider.initializeDeviceCheckStatus()`'s
+    /// decision for whether this is a fresh pairing (do auth
+    /// negotiation) or a reconnect to an already-bonded device.
+    ///
+    /// BLE devices are *always* treated as not-yet-bonded regardless of
+    /// what `GetDeviceStatusRequest` reports — upstream's own comment:
+    /// "Only BLE known, check later for AW and SMART". For every other
+    /// device type, the response's optional `status` byte (tag `0x01`,
+    /// `nil` meaning "absent", which upstream defaults to `-1`)
+    /// decides it: `-1`, `0`, or `1` all mean *not yet bonded*; any
+    /// other value means already bonded.
+    ///
+    /// IMPORTANT CAVEAT: when this returns `true`, upstream's own
+    /// handler for that path — `initializeDeviceNotify()` — is an
+    /// empty `// TODO: Implement` stub in the Gadgetbridge source as of
+    /// the mirror this was confirmed against (`darkydtm/gadgetbridge`,
+    /// synced 2026-07-13). There is no reference behavior to copy for
+    /// "already bonded, skip straight to configuration" — going
+    /// straight to `postBondConfigurationQueue` in that case (as
+    /// `steps(...)` below does) is a reasonable inference, not a
+    /// confirmed port, and should be treated as an open question in
+    /// its own right when a real connection is built.
+    public static func isAlreadyBonded(deviceStatus: Int?, deviceType: HuaweiDeviceType) -> Bool {
+        if deviceType == .ble { return false }
+        let status = deviceStatus ?? -1
+        return !(status == -1 || status == 0 || status == 1)
+    }
+
     /// The full sequence for a session that starts from scratch: link
-    /// params, device status, then — only if `alreadyBonded` is false —
-    /// the branch named by `mode`, then the post-bond configuration
-    /// queue. When `alreadyBonded` is true, `mode` is ignored: Gadgetbridge
-    /// skips straight to the post-bond queue in that case, so a caller
-    /// may pass `.simple` as a placeholder.
-    public static func steps(alreadyBonded: Bool, mode: HuaweiPairingMode) -> [HuaweiPairingStep] {
+    /// params, device status, then — only if `alreadyBonded` is false
+    /// — the branch named by `authMode`, then the post-bond
+    /// configuration queue.
+    public static func steps(
+        alreadyBonded: Bool,
+        authMode: HuaweiAuthMode,
+        deviceType: HuaweiDeviceType,
+        firstConnection: Bool,
+        existingPinCode: Data?,
+        authVersion: Int
+    ) -> [HuaweiPairingStep] {
         var steps: [HuaweiPairingStep] = [.linkParams, .deviceStatus]
 
         if !alreadyBonded {
-            steps.append(contentsOf: bondingSteps(mode: mode))
+            steps.append(contentsOf: bondingSteps(
+                authMode: authMode,
+                deviceType: deviceType,
+                firstConnection: firstConnection,
+                existingPinCode: existingPinCode,
+                authVersion: authVersion
+            ))
         }
 
         steps.append(contentsOf: postBondConfigurationQueue)
         return steps
     }
 
-    /// Just the bonding branch (HiChain vs. simple), with no link-params/
-    /// device-status/post-bond steps around it — useful for testing or
-    /// driving the branch in isolation once `deviceStatus` is already in
-    /// hand.
-    public static func bondingSteps(mode: HuaweiPairingMode) -> [HuaweiPairingStep] {
-        switch mode {
-        case .hiChain(let requiresPinConfirmation):
-            var steps: [HuaweiPairingStep] = [.securityNegotiation]
-            for exchangeStep in 1...4 {
-                steps.append(.hiChainExchange(step: exchangeStep))
-            }
-            if requiresPinConfirmation {
-                steps.append(.pinCodeConfirmation)
+    /// Just the bonding branch, with no link-params/device-status/
+    /// post-bond steps around it — useful for testing or driving the
+    /// branch in isolation once `deviceStatus` (and, for HiChain,
+    /// `authType`) are already in hand.
+    ///
+    /// Mirrors, exactly:
+    ///   - `initializeDeviceNormalMode`: `Auth` alone, unless `deviceType`
+    ///     is `.ble`/`.aw`, in which case also `BondParams` -> `Bond`.
+    ///   - `initializeDeviceHiChainLiteMode`: optional leading
+    ///     `GetPincodeRequest` (exactly when `existingPinCode == nil &&
+    ///     authVersion != 0x02`, upstream's own condition — note the
+    ///     Java uses bitwise `&`, not `&&`, which is equivalent here
+    ///     since both operands are booleans) -> `Auth` -> `BondParams`
+    ///     -> `Bond`.
+    ///   - `initializeDeviceHiChainMode`: optional leading
+    ///     `GetPincodeRequest` + a full `.auth`-operation HiChain cycle
+    ///     (exactly when `firstConnection`), followed *always* by a
+    ///     `.bind`-operation HiChain cycle. On a reconnect
+    ///     (`firstConnection == false`), only the `.bind` cycle runs,
+    ///     keyed off the previously-established secret key rather than
+    ///     a PIN.
+    public static func bondingSteps(
+        authMode: HuaweiAuthMode,
+        deviceType: HuaweiDeviceType,
+        firstConnection: Bool,
+        existingPinCode: Data?,
+        authVersion: Int
+    ) -> [HuaweiPairingStep] {
+        switch authMode {
+        case .normal:
+            var steps: [HuaweiPairingStep] = [.auth]
+            if deviceType == .ble || deviceType == .aw {
+                steps.append(contentsOf: [.bondParams, .bond])
             }
             return steps
-        case .simple:
-            return [.auth, .bondParams, .bond]
+
+        case .hiChainLite:
+            var steps: [HuaweiPairingStep] = []
+            if existingPinCode == nil && authVersion != 0x02 {
+                steps.append(.pinCodeRequest)
+            }
+            steps.append(contentsOf: [.auth, .bondParams, .bond])
+            return steps
+
+        case .hiChain:
+            var steps: [HuaweiPairingStep] = []
+            if firstConnection {
+                steps.append(.pinCodeRequest)
+                steps.append(contentsOf: (1...4).map { HuaweiPairingStep.hiChainExchange(operation: .auth, step: $0) })
+            }
+            steps.append(contentsOf: (1...4).map { HuaweiPairingStep.hiChainExchange(operation: .bind, step: $0) })
+            return steps
         }
     }
 
-    /// The configuration requests Gadgetbridge fires once a device is
-    /// bonded (or was found already bonded), in the order
-    /// `HuaweiSupportProvider.java` sends them. `supportedServices` is
-    /// fixed as the last element of its leading sub-group — see the
-    /// doc comment on `HuaweiPairingStep.supportedServices`.
-    public static let postBondConfigurationQueue: [HuaweiPairingStep] = [
-        .batteryLevel,
+    /// `initializeDeviceConfigure()`'s own queue — always runs, in this
+    /// exact order confirmed from source. `supportedServices` is fixed
+    /// last — see the doc comment on `HuaweiPairingStep.supportedServices`.
+    public static let coreConfigurationQueue: [HuaweiPairingStep] = [
         .productInfo,
         .setTime,
+        .batteryLevel,
         .supportedServices,
+    ]
 
-        .expandCapability,
+    /// A curated subset of `initializeDynamicServices()`'s queue, in
+    /// the exact *relative* order confirmed from source (there are
+    /// confirmed, unmodeled upstream requests between several of
+    /// these — e.g. `SendExtendedAccountRequest`, `GetSettingRelatedRequest`,
+    /// `SendReverseCapabilitiesRequest`, `SendSetUpDeviceStatusRequest`
+    /// all come before `acceptAgreements`'s position; `SendHeartRateZonesConfig`,
+    /// `SetMediumToStrengthThresholdRequest` sit between
+    /// `fitnessThresholds` and `fitnessGoal`; `GetWatchfaceParams`,
+    /// camera-remote setup, app-info, and music-info requests sit
+    /// between `notificationConstraints` and `activateOnLift`; and the
+    /// real queue continues afterward with timezone/language/date-format/
+    /// activity-reminder/TruSleep/sleep-breath/contacts/OTA/country-code/
+    /// workout-capability/ECG requests this port doesn't model at all).
+    /// Upstream's own comment on this queue: "All of the below check
+    /// that they are supported and otherwise they skip themselves" —
+    /// i.e. each request is self-gating at runtime by device
+    /// capability, not conditionally queued by the caller. This subset
+    /// covers what this project's stated goals need (fitness/HealthKit
+    /// sync, on-watch messaging); see RESEARCH.md section 7 for the
+    /// full confirmed upstream list.
+    public static let dynamicServicesQueue: [HuaweiPairingStep] = [
         .acceptAgreements,
         .activityType,
+        .wearStatus,
         .connectStatus,
         .doNotDisturbSettings,
-        .wearStatus,
         .menstrualCapability,
         .heartRateNotifyCapability,
         .fitnessUserInfo,
-        .fitnessGoal,
         .runPaceConfig,
         .fitnessThresholds,
+        .fitnessGoal,
         .notificationCapabilities,
         .notificationConstraints,
         .activateOnLift,
@@ -187,4 +406,12 @@ public enum HuaweiPairingSequence {
         .notificationSettings,
         .wearMessagePushSetting,
     ]
+
+    /// `coreConfigurationQueue` followed by `dynamicServicesQueue` —
+    /// kept as one combined list for callers that don't need to treat
+    /// the two upstream methods (`initializeDeviceConfigure()` vs.
+    /// `initializeDynamicServices()`) separately.
+    public static var postBondConfigurationQueue: [HuaweiPairingStep] {
+        coreConfigurationQueue + dynamicServicesQueue
+    }
 }
