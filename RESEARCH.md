@@ -57,6 +57,13 @@ Huawei's own Health app pairs with Watch Fit 4 and similar Watch-class devices o
 
 **This is the single most important open question for this project** — see below.
 
+**First real-device field test (2026-12-02)**: the project maintainer has a real Watch Fit 4 and an iPhone, and reported the first actual observations rather than desk research alone:
+
+- The watch **does show up in the iPhone's native Settings → Bluetooth device list**. This is worth noting precisely because a pure classic-Bluetooth SPP/RFCOMM accessory with no MFi/BLE presence typically does *not* appear there at all — iOS's native Bluetooth list is populated from BLE advertisements (and MFi-paired classic accessories). The watch being visible there is a positive, if not yet conclusive, data point in favor of explanation **(b)** above (some BLE presence exists) over a scenario where the device is invisible to iOS entirely.
+- Tapping the watch in that native list does **not** pair it. Pairing only happens **from inside the Huawei Health app**, via a **QR-code scan**, after which the app takes about 30 seconds and then syncs.
+
+This QR-code step is new information not found in Gadgetbridge (which has no QR-code flow at all — it pairs using only the PIN code obtained programmatically over Bluetooth via `PinCode.Request`/`Response`, see section 7). The most likely explanation, **not yet confirmed**: the QR code is part of Huawei's own cloud-account-linking flow (associating the watch with the user's HiHealth account on Huawei's servers) layered on top of the raw device protocol, rather than evidence that the underlying Bluetooth pairing itself requires it — Gadgetbridge's account-free, QR-free pairing against the same watch family on Android suggests the raw protocol doesn't need one. But this is an inference, not a confirmed fact, and it's entirely possible the QR code also feeds something into the local pairing handshake (e.g. seeding `deviceUUID` or a shared secret) that this project hasn't accounted for. Next concrete, zero-risk step to narrow this down (iPhone-only, no code needed): install a generic BLE scanner app (e.g. LightBlue, free) and scan for the watch *before* going through the Huawei Health app, to see whether it advertises any BLE services/characteristics at all, and if so, which UUIDs — directly testing explanation (b) without needing to reverse-engineer anything further first.
+
 ### 4. Protocol internals (transport-agnostic, confirmed from source)
 
 The Huawei Link Protocol (LPv2/LPv3) packet format is a custom TLV (tag-length-value) encoding:
