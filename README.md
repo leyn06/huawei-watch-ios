@@ -11,15 +11,15 @@ An independent, open-source iOS client for Huawei fitness wearables (starting wi
 
 Goal: talk to the watch directly from your own iPhone app — read health data in real time, write it straight into Apple HealthKit, and (where the transport allows it) handle on-watch actions like quick-reply messages — without depending on the official Huawei Health app.
 
-## Status: protocol research + Swift port in progress, no app yet
+## Status: protocol research + Swift port in progress, first CoreBluetooth transport written, no app yet
 
-Nobody has connected this code to a real watch over Bluetooth yet. What exists is a from-scratch Swift port of the Huawei Link Protocol's transport-agnostic layers — built and validated piece by piece, each one covered by its own XCTest suite, with CI running on every push. See [`RESEARCH.md`](./RESEARCH.md) for what's confirmed so far (with sources) and what's still open.
+**The original blocker is resolved**: a real Watch Fit 4, scanned directly from an iPhone with a generic BLE tool (no Huawei app, no MFi), exposes a usable custom GATT service (`0xFE86`) — and live BLE traffic captured off the real device matches this project's from-scratch protocol port byte-for-byte (magic byte, length field, slicing, encrypted-envelope TLV tags). See [open question #1](./RESEARCH.md#open-questions) in `RESEARCH.md` for the full evidence trail.
 
-**The still-unresolved blocker:** whether the Watch Fit 4 exposes a Bluetooth path iOS apps can actually use at all — classic Bluetooth (which the watch uses on Android) is walled off from third-party iOS apps without Apple MFi accessory certification. See [open question #1](./RESEARCH.md#open-questions) in `RESEARCH.md`.
+What exists now: a from-scratch Swift port of the Huawei Link Protocol's transport-agnostic layers (built and validated piece by piece, each covered by its own XCTest suite), plus a first CoreBluetooth transport (`AntipodeBluetooth`) built directly on the confirmed real-device GATT layout. Nobody has run that transport against a real watch yet — it's written from confirmed scan data, not yet exercised live (no Bluetooth hardware in the sandbox this was developed in). CI runs the whole suite on every push. See [`RESEARCH.md`](./RESEARCH.md) for what's confirmed so far (with sources) and what's still open.
 
 ## What's been built so far
 
-Everything below is transport-agnostic: pure Swift that encodes, decodes, or sequences bytes, with no Bluetooth code anywhere yet (that's blocked on the question above). Each file has a matching test suite in `Tests/AntipodeProtocolTests/`.
+The protocol layer below is transport-agnostic: pure Swift that encodes, decodes, or sequences bytes. Each file has a matching test suite in `Tests/AntipodeProtocolTests/`.
 
 - **`TLV.swift`** — the tag-length-value encoding every packet's payload is built from.
 - **`Framing.swift`** — the wire framing around that payload: magic byte, length, multi-packet slicing, CRC16.
@@ -32,6 +32,10 @@ Everything below is transport-agnostic: pure Swift that encodes, decodes, or seq
 - **`HealthKitMapping.swift`** — maps parsed fitness samples onto HealthKit sample kinds and units (the platform-agnostic half of HealthKit export; see [`HEALTHKIT_MAPPING.md`](./HEALTHKIT_MAPPING.md) for the full design, including what still needs a real iOS target).
 
 CI (`.github/workflows/test.yml`) runs the whole suite on `macos-15` (CryptoKit/CommonCrypto require a real Apple platform) on every push to `main`.
+
+### The CoreBluetooth transport
+
+- **`WatchConnection.swift`** (module `AntipodeBluetooth`) — scans for and connects to the `0xFE86` service, writes framed packets to the write-without-response characteristics (`0xFE01`/`0xFE05`), subscribes to the notify characteristics (`0xFE02`/`0xFE06`), and feeds incoming bytes through `HuaweiPacketReassembler`. Deliberately thin: no decryption, TLV parsing, or pairing/auth state machine wired in yet — it only moves bytes. Tested in `Tests/AntipodeBluetoothTests/`, though those tests only cover what's checkable without real hardware (GATT identifiers, plain-Swift state).
 
 ## Why this project exists
 
@@ -50,7 +54,8 @@ This is an **interoperability** project: reading and acting on data from a devic
 - [`RESEARCH.md`](./RESEARCH.md) — protocol findings, confirmed facts (with sources), and the open questions blocking progress.
 - [`HEALTHKIT_MAPPING.md`](./HEALTHKIT_MAPPING.md) — how parsed fitness data is designed to map onto Apple HealthKit types and units.
 - `Sources/AntipodeProtocol/` — the transport-agnostic Swift port described above.
-- `Tests/AntipodeProtocolTests/` — the XCTest suite covering every ported piece.
+- `Sources/AntipodeBluetooth/` — the first CoreBluetooth transport (`WatchConnection.swift`), built on the confirmed real-device GATT layout.
+- `Tests/AntipodeProtocolTests/` / `Tests/AntipodeBluetoothTests/` — the XCTest suites covering every ported piece.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md) — how to help, especially with the open research questions.
 
 ## Community contributions
