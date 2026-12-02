@@ -275,6 +275,25 @@ Le porteur du projet a scanné sa vraie Watch Fit 4 depuis un iPhone avec LightB
 
 **Ce qui reste ouvert, maintenant plus étroit et concret** : est-ce qu'écrire une TLV `LinkParamsRequest` (déjà construite par `PairingPackets.swift`) sur `0xFE01`/`0xFE05` et s'abonner à `0xFE02`/`0xFE06` produit une `LinkParamsResponse` qui s'analyse comme la section 7/`PairingPackets.swift` de ce document l'attend ? Quelle paire est contrôle, laquelle est donnée ? Est-ce que la négociation de MTU propre au GATT remplace, ou se superpose à, le découpage (`Framing.swift`) déjà porté côté RFCOMM ? Rien de tout ça ne peut être tranché davantage depuis un bac à sable cloud — il faut soit une courte sonde CoreBluetooth lancée depuis l'iPhone/un Mac, soit des octets bruts de notification capturés via LightBlue lui-même (il peut journaliser le hex brut de toute caractéristique à laquelle il est abonné) et partagés ici pour analyse face au TLV/framing déjà porté.
 
+#### Une capture live du protocole confirme le format de trame/enveloppe, octet par octet (2026-12-02)
+
+Avec Huawei Health connecté et en train de se synchroniser en arrière-plan, le porteur du projet a activé « Listen for Notifications » dans LightBlue sur une des caractéristiques Notify de `0xFE86` (confirmée Un-readable/Un-writeable, pure Notify dans l'écran Properties de LightBlue lui-même — donc `0xFE02` ou `0xFE06`, laquelle exactement pas encore déterminé) et a filmé l'écran pendant que plusieurs paquets live arrivaient. L'un d'eux, retranscrit en entier depuis l'enregistrement :
+
+```
+5A 0105 00 2C 05 7C 01 01 7D 10 <IV de 16 octets> 7E <texte chiffré…> <fin>
+```
+
+Octet par octet, face à ce que ce document et `Framing.swift`/`PairingPackets.swift` avaient déjà prédit en lisant uniquement le source Android de Gadgetbridge, **avant qu'aucun vrai appareil ne soit impliqué** :
+- `0x5A` — l'octet magique, exactement là où `Framing.swift` le place.
+- `01 05` — un champ de longueur 16 bits gros-boutiste, pile là où attendu.
+- `00` — l'octet marqueur de découpage (slice).
+- `2C 05` — une paire ID de service / ID de commande **pas encore dans le catalogue Commands.swift de ce projet**. Les plusieurs paquets capturés dans cet enregistrement partagent exactement cette même paire `2C`/`05`, ne différant que par leur charge utile chiffrée — cohérent avec un seul type de message récurrent (une remontée périodique de statut/santé au repos, le plus probable) plutôt que du trafic varié. À cataloguer une fois qu'une capture plus large (ou une liste d'ID de service/commande au niveau du code, si on peut en trouver une) précise ce qu'est réellement le service `0x2C`.
+- `7C 01 01` — tag TLV `0x7C`, longueur `1`, valeur `0x01`. C'est le drapeau « est chiffré » de l'enveloppe chiffrée que `EncryptedEnvelope.swift` de ce projet modélise déjà, confirmé présent et activé.
+- `7D 10 <16 octets>` — tag TLV `0x7D`, longueur `0x10` (16), suivi de 16 octets — exactement la taille d'un IV/nonce AES, cohérent avec ce qu'attend `EncryptedEnvelope.swift` pour ce tag.
+- Le reste (tag `0x7E` attendu ensuite, d'après le modèle de `EncryptedEnvelope.swift` — pas revérifié indépendamment octet par octet ici, voir la mise en garde plus bas) est le texte chiffré, qui court jusqu'à une fin de trame tout à la fin du paquet.
+
+C'est la validation la plus forte que ce projet ait eue jusqu'ici : chaque élément structurel rétro-ingénié en ne lisant que du source Java Android — octet magique, champ de longueur, marqueur de découpage, les tags TLV de l'enveloppe chiffrée et leurs tailles exactes — apparaît exactement comme prédit dans des octets pris directement du trafic BLE live du vrai appareil. **Mise en garde** : le hex ci-dessus a été retranscrit à la main depuis un enregistrement d'écran (des photos d'un écran de téléphone, lues par l'agent de recherche), pas capturé de façon programmatique — donc si la correspondance structurelle (positions des tags, valeurs des tags, la longueur de 16 octets de l'IV) est solide, une réconciliation complète octet par octet face au champ de longueur déclaré `0x0105` n'a pas été tentée, puisqu'une retranscription manuelle d'une chaîne hex de 260 octets depuis des images est exactement le genre d'endroit où un caractère transposé peut se glisser. Une capture programmatique (octets bruts exportés de LightBlue, ou une capture HCI/BLE) serait nécessaire avant de faire confiance à une vérification exacte de longueur/CRC.
+
 ### #2 — Si c'est BLE uniquement, est-ce que ça couvre tout ce qu'on veut (notifications sortantes, réponse rapide entrante), ou juste la synchro de données ?
 
 Même si un chemin BLE existe, ça pourrait être un mode "métriques seulement" allégé plutôt qu'une parité de fonctionnalités complète avec le chemin RFCOMM d'Android. À vérifier une fois la #1 résolue.

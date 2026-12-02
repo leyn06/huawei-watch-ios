@@ -275,6 +275,25 @@ The project maintainer scanned their actual Watch Fit 4 from an iPhone using Lig
 
 **What's still open, now narrower and concrete**: does writing a `LinkParamsRequest` TLV (as already built by `PairingPackets.swift`) to `0xFE01`/`0xFE05` and subscribing to `0xFE02`/`0xFE06` produce a `LinkParamsResponse` that parses the way this document's section 7/`PairingPackets.swift` expects? Which pair is control vs. data? Does GATT's own MTU negotiation replace, or sit underneath, the slicing (`Framing.swift`) already ported from the RFCOMM side? None of this can be answered further from a cloud sandbox — it needs either a short CoreBluetooth probe run from the iPhone/a Mac, or raw notification bytes captured via LightBlue itself (it can log raw hex for any characteristic it's subscribed to) and shared back here for analysis against the already-ported TLV/framing code.
 
+#### Live protocol capture confirms the framing/envelope format, byte-for-byte (2026-12-02)
+
+With Huawei Health connected and syncing in the background, the maintainer enabled "Listen for Notifications" in LightBlue on one of the `0xFE86` Notify characteristics (confirmed Un-readable/Un-writeable, pure Notify in LightBlue's own Properties screen — so `0xFE02` or `0xFE06`, exact one not yet pinned down) and screen-recorded several live packets arriving. One, transcribed in full from the recording:
+
+```
+5A 0105 00 2C 05 7C 01 01 7D 10 <16-byte IV> 7E <ciphertext…> <trailer>
+```
+
+Byte-by-byte against what this document and `Framing.swift`/`PairingPackets.swift` already predicted from reading Gadgetbridge's Android source alone, **before any real device was involved**:
+- `0x5A` — the magic byte, exactly where `Framing.swift` puts it.
+- `01 05` — a 16-bit big-endian length field, right where expected.
+- `00` — the slice-marker byte.
+- `2C 05` — a service ID / command ID pair **not yet in this project's Commands.swift catalog**. All several packets captured in this recording share this exact same `2C`/`05` pair, differing only in their encrypted payload — consistent with a single recurring message type (a periodic status/health push while idle, most likely) rather than varied traffic. Worth cataloguing once a wider capture (or a code-level service/command ID list, if one can be found) narrows down what service `0x2C` actually is.
+- `7C 01 01` — TLV tag `0x7C`, length `1`, value `0x01`. This is the encrypted-envelope "is encrypted" flag this project's `EncryptedEnvelope.swift` already models, confirmed present and set.
+- `7D 10 <16 bytes>` — TLV tag `0x7D`, length `0x10` (16), followed by 16 bytes — exactly the size of an AES IV/nonce, matching `EncryptedEnvelope.swift`'s expectation for this tag.
+- The remainder (tag `0x7E` expected next, by `EncryptedEnvelope.swift`'s model — not independently re-verified byte-by-byte here, see caveat below) is the ciphertext, running to a trailer at the very end of the packet.
+
+This is the single strongest piece of validation this project has had: every structural element reverse-engineered purely by reading Android Java source — magic byte, length field, slice marker, the encrypted-envelope TLV tags and their exact sizes — shows up exactly as predicted in bytes taken directly off the real device's live BLE traffic. **Caveat**: the hex above was transcribed by hand from a screen recording (photos of a phone screen, read by the research agent), not captured programmatically — so while the structural match (tag positions, tag values, the 16-byte IV length) is solid, a full byte-for-byte reconciliation against the declared `0x0105` length field was not attempted, since a manual transcription of a 260-byte hex string from images is exactly the kind of place a single transposed character could slip in. A programmatic capture (raw bytes exported from LightBlue, or an HCI/BLE sniff) would be needed before trusting an exact length/CRC check.
+
 ### #2 — If it is BLE-only, does it cover everything we want (notifications out, quick-reply in), or just data sync?
 
 Even if a BLE path exists, it might be a stripped-down "metrics only" mode rather than full feature parity with Android's RFCOMM path. Needs to be checked once #1 is answered.
