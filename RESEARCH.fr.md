@@ -55,7 +55,7 @@ La propre app Health de Huawei s'appaire avec la Watch Fit 4 et les appareils si
 - **(a)** L'app iOS de Huawei Health est elle-même licenciée MFi, avec un accès enregistré par Apple scopé spécifiquement à l'identifiant de bundle de l'app Huawei — inaccessible à toute app tierce, quelle que soit sa connaissance du protocole.
 - **(b)** La montre expose *en plus* un tunnel BLE GATT pour les clients iOS (réutilisant peut-être la même structure de service FE86/FE01/FE02 vue sur les appareils classe Band, ou une différente), dont Android n'a simplement jamais eu besoin parce que le RFCOMM offre un meilleur débit. Gadgetbridge, étant Android uniquement, n'a jamais eu besoin de chercher ça et ne l'a donc jamais documenté.
 
-**C'est la question ouverte la plus importante de ce projet** — voir plus bas.
+**Résolu le 2026-12-02** : c'est **(b)**, confirmé par un scan GATT direct sur du vrai matériel — voir la question ouverte #1 plus bas pour la carte complète des services/caractéristiques. La montre expose une véritable interface BLE GATT, incluant un service Huawei propriétaire (`0xFE86`), accessible par n'importe quelle app tierce ordinaire sans aucune implication MFi. (a) décrit peut-être encore quelque chose du flux propre à l'app Huawei Health, mais ce n'est plus nécessaire pour expliquer comment l'appareil est atteint du tout.
 
 **Premier test de terrain sur vrai matériel (2026-12-02)** : le porteur du projet a une vraie Watch Fit 4 et un iPhone, et a rapporté les premières observations réelles, au-delà de la seule recherche documentaire :
 
@@ -204,7 +204,9 @@ Deux détails confirmés valent la peine d'être notés :
 
 ## Questions ouvertes
 
-### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ?
+### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**
+
+**Confirmé par un scan GATT direct sur du vrai matériel** — voir « Première confirmation sur vrai matériel » plus bas. Le reste de cette entrée (d'avant que le matériel n'existe) est conservé pour ses sources, puisqu'il anticipait correctement la réponse.
 
 Ça bloque tout le reste. Deux façons de le savoir, ni l'une ni l'autre ne pouvant se faire depuis un bac à sable cloud — toutes deux ont besoin du vrai matériel (une Huawei Watch Fit 4 + un iPhone) :
 
@@ -259,6 +261,19 @@ Seul du matériel déjà publié par d'autres a été utilisé ; aucun appareil,
 - Huawei ou Honor sur une liste publique de licenciés MFi : non vérifiable (liste verrouillée par NDA, voir plus haut).
 - Non lu : les Accessory Design Guidelines actuelles d'Apple et les notes CoreBluetooth BR/EDR GATT d'iOS 13 ; les pages de documentation développeur d'Apple sont rendues en JavaScript et ne nous ont renvoyé aucun texte.
 
+#### Première confirmation sur vrai matériel (2026-12-02)
+
+Le porteur du projet a scanné sa vraie Watch Fit 4 depuis un iPhone avec LightBlue (une app générique de scan BLE, non-MFi, disponible publiquement) et s'est connecté directement dessus via Core Bluetooth. Ça règle la question avec une preuve directe plutôt qu'une inférence depuis de la documentation et des appareils analogues :
+
+- **La montre expose un service GATT standard **Battery Service** (`0x180F`) avec une caractéristique standard **Battery Level** (`0x2A19`)** — lue directement pendant le scan, affichant 51 %.
+- **Un service GATT standard **Heart Rate** (`0x180D`)**, avec **Heart Rate Measurement** (`0x2A37`, Notify) et **Body Sensor Location** (`0x2A38`, Read) — également entièrement standard.
+- **Un service personnalisé, `0xFE86`** — exactement l'identifiant de service que ce document avait déjà nommé comme hypothèse dans l'explication (b) ci-dessus (basée sur les appareils de classe Band), maintenant directement confirmé présent sur la Watch Fit 4 elle-même. Ses caractéristiques : `0xFE01` (Write without Response), `0xFE02` (Notify), `0xFE05` (Write without Response), `0xFE06` (Notify). C'est proche, mais pas identique, de la structure `fe01`(write)/`fe02`(read)/`fe03`(notify)/`fe04`(inconnu) que l'article du gist ci-dessus décrivait pour un appareil différent (Band 2) — le même service alloué à la même entreprise, mais une disposition de caractéristiques différente et partiellement chevauchante. Les deux paires write/notify (01/02 et 05/06) sont un candidat fort, **pas encore confirmé**, pour les deux canaux logiques que le portage `Framing.swift`/`HuaweiPacket` de ce projet modélise déjà (la gestion `isSliced`) — c'est-à-dire, plausiblement, une paire pour les petits paquets/de contrôle et une pour les charges utiles plus grandes et découpées, reflétant ce qu'un seul flux RFCOMM multiplexe autrement sous Android.
+- Deux services supplémentaires pas encore identifiés : `0x3802` (caractéristique `0x4A02`, Notify/Read/Write) et au moins un UUID personnalisé sur 128 bits (`0xC551C36A-0377-4A29-9657-74FFB655A188`, Notify/Read/Write) — le scan s'est arrêté avant de montrer s'il y en a d'autres après.
+- L'identifiant du périphérique rapporté (`769967B9-DDBD-C278-414D-16333B0EBABA`) est l'UUID habituel, randomisé par installation, de Core Bluetooth — pas la véritable adresse MAC Bluetooth de l'appareil — attendu, et confirme en soi qu'il s'agissait d'une connexion `CBCentralManager`/`CBPeripheral` ordinaire, rien à voir avec MFi/`ExternalAccessory`.
+
+**Ce que ça règle** : une app tierce générique, sans aucune implication de Huawei et sans habilitation MFi, se connecte à la Watch Fit 4 en BLE et énumère de vrais services, dont un propriétaire à Huawei. L'hypothèse (a) de la section 3 (l'accès iOS de Huawei Health étant verrouillé par MFi) n'est plus une explication valable pour *savoir si cet appareil est atteignable du tout* — elle peut encore décrire quelque chose de propre à l'app Huawei Health elle-même (par ex. le flux de liaison de compte par QR code noté plus haut), mais c'est désormais une question séparée, à bien moindre enjeu, pas un blocage pour ce projet.
+
+**Ce qui reste ouvert, maintenant plus étroit et concret** : est-ce qu'écrire une TLV `LinkParamsRequest` (déjà construite par `PairingPackets.swift`) sur `0xFE01`/`0xFE05` et s'abonner à `0xFE02`/`0xFE06` produit une `LinkParamsResponse` qui s'analyse comme la section 7/`PairingPackets.swift` de ce document l'attend ? Quelle paire est contrôle, laquelle est donnée ? Est-ce que la négociation de MTU propre au GATT remplace, ou se superpose à, le découpage (`Framing.swift`) déjà porté côté RFCOMM ? Rien de tout ça ne peut être tranché davantage depuis un bac à sable cloud — il faut soit une courte sonde CoreBluetooth lancée depuis l'iPhone/un Mac, soit des octets bruts de notification capturés via LightBlue lui-même (il peut journaliser le hex brut de toute caractéristique à laquelle il est abonné) et partagés ici pour analyse face au TLV/framing déjà porté.
 
 ### #2 — Si c'est BLE uniquement, est-ce que ça couvre tout ce qu'on veut (notifications sortantes, réponse rapide entrante), ou juste la synchro de données ?
 

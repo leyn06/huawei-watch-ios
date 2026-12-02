@@ -55,7 +55,7 @@ Huawei's own Health app pairs with Watch Fit 4 and similar Watch-class devices o
 - **(a)** Huawei Health's iOS app is itself an MFi licensee, with Apple-registered access scoped specifically to Huawei's own app bundle ID — inaccessible to any third-party app regardless of protocol knowledge.
 - **(b)** The watch *additionally* exposes a BLE GATT tunnel for iOS clients (possibly reusing the same FE86/FE01/FE02 service structure seen on Band-class devices, or a different one), that Android simply doesn't need because RFCOMM has better throughput. Gadgetbridge, being Android-only, has never needed to look for this and so has never documented it.
 
-**This is the single most important open question for this project** — see below.
+**Resolved 2026-12-02**: it's **(b)**, confirmed by a direct GATT scan on real hardware — see open question #1 below for the full service/characteristic map. The watch exposes a genuine BLE GATT interface, including a custom Huawei service (`0xFE86`), reachable by any ordinary third-party app with no MFi involvement. (a) may still describe something about Huawei Health's own app-level flow, but it's no longer needed to explain how the device is reached at all.
 
 **First real-device field test (2026-12-02)**: the project maintainer has a real Watch Fit 4 and an iPhone, and reported the first actual observations rather than desk research alone:
 
@@ -204,7 +204,9 @@ Two confirmed details worth noting:
 
 ## Open questions
 
-### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like?
+### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**
+
+**Confirmed by a direct GATT scan on real hardware** — see "First real-device confirmation" below. The rest of this entry (from before the hardware existed) is kept for its sourcing, since it correctly anticipated the answer.
 
 This blocks everything else. Two ways to find out, neither of which can be done from a cloud sandbox — both need the actual hardware (a Huawei Watch Fit 4 + an iPhone):
 
@@ -259,6 +261,19 @@ Only material already published by others was used; no device, Apple Developer a
 - Huawei or Honor on a public MFi licensee list: not checkable (list is NDA-gated, see above).
 - Not read: Apple's current Accessory Design Guidelines and the iOS 13 CoreBluetooth BR/EDR GATT notes; the Apple developer documentation pages are JavaScript-rendered and returned no text to us.
 
+#### First real-device confirmation (2026-12-02)
+
+The project maintainer scanned their actual Watch Fit 4 from an iPhone using LightBlue (a generic, non-MFi, publicly-available BLE scanner app) and connected to it directly over Core Bluetooth. This settles the question with direct evidence instead of inference from documentation and analogous devices:
+
+- **The watch exposes a standard GATT **Battery Service** (`0x180F`) with a standard **Battery Level** characteristic (`0x2A19`)** — read directly during the scan, showing 51%.
+- **A standard GATT **Heart Rate** service (`0x180D`)**, with **Heart Rate Measurement** (`0x2A37`, Notify) and **Body Sensor Location** (`0x2A38`, Read) — also fully standard.
+- **A custom service, `0xFE86`** — exactly the service ID this document already named as a guess in hypothesis (b) above (based on Band-class devices), now directly confirmed present on the Watch Fit 4 itself. Its characteristics: `0xFE01` (Write without Response), `0xFE02` (Notify), `0xFE05` (Write without Response), `0xFE06` (Notify). This is close to, but not identical to, the `fe01`(write)/`fe02`(read)/`fe03`(notify)/`fe04`(unknown) structure the gist write-up above described for a different device (Band 2) — same company-allocated service, a different, overlapping characteristic layout. The two write/notify pairs (01/02 and 05/06) are a strong, **not yet confirmed**, candidate match for the two logical channels this project's own `Framing.swift`/`HuaweiPacket` port already models (the `isSliced` handling) — i.e. plausibly one pair for small/control packets and one for larger sliced payloads, mirroring what a single RFCOMM stream otherwise multiplexes on Android.
+- Two more services not yet identified: `0x3802` (characteristic `0x4A02`, Notify/Read/Write) and at least one 128-bit custom UUID (`0xC551C36A-0377-4A29-9657-74FFB655A188`, Notify/Read/Write) — the scan was cut off before showing whether more follow these.
+- The peripheral's reported identifier (`769967B9-DDBD-C278-414D-16333B0EBABA`) is Core Bluetooth's usual randomized per-install UUID, not the device's real Bluetooth MAC address — expected, and itself confirms this was an ordinary `CBCentralManager`/`CBPeripheral` connection, nothing MFi/`ExternalAccessory`-flavored about it.
+
+**What this settles**: a generic third-party app, with no Huawei involvement and no MFi entitlement, connects to the Watch Fit 4 over BLE and enumerates real services including a Huawei-proprietary one. Hypothesis (a) in section 3 (Huawei Health's iOS access being MFi-gated) is no longer a live explanation for *whether this device is reachable at all* — it may still describe something about Huawei Health's own app (e.g. the QR-code account-linking flow noted above), but that's now a separate, lower-stakes question, not a blocker for this project.
+
+**What's still open, now narrower and concrete**: does writing a `LinkParamsRequest` TLV (as already built by `PairingPackets.swift`) to `0xFE01`/`0xFE05` and subscribing to `0xFE02`/`0xFE06` produce a `LinkParamsResponse` that parses the way this document's section 7/`PairingPackets.swift` expects? Which pair is control vs. data? Does GATT's own MTU negotiation replace, or sit underneath, the slicing (`Framing.swift`) already ported from the RFCOMM side? None of this can be answered further from a cloud sandbox — it needs either a short CoreBluetooth probe run from the iPhone/a Mac, or raw notification bytes captured via LightBlue itself (it can log raw hex for any characteristic it's subscribed to) and shared back here for analysis against the already-ported TLV/framing code.
 
 ### #2 — If it is BLE-only, does it cover everything we want (notifications out, quick-reply in), or just data sync?
 
