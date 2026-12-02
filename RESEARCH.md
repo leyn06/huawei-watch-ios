@@ -327,6 +327,17 @@ The maintainer relayed nine more packets, copy-pasted directly from LightBlue (n
 
 No decryption was attempted on any of these — that needs session key material from an actual pairing exchange, not yet captured.
 
+#### A third batch (thirteen more packets) catalogues two new finds: a `Notifications` command, and `FitnessData`'s own totals push (2026-12-02)
+
+Headers only this time (the formula and envelope shape are thoroughly confirmed by now — see above — so this pass focuses on service/command identification):
+
+- **`P2P` (`0x34`) / command `0x01`** — six more instances, lengths 113/113/162/162/240/240 (the two 240-byte ones have different ciphertext, so likely two distinct messages of the same size rather than retransmits). Now seen ten times total across these three capture sessions — far and away the most common traffic on this channel, which keeps `P2P` the leading candidate for message-related traffic.
+- **`Workout` (`0x17`) / `workoutTotals` (`0x08`)** — two more instances (262 and 368 bytes).
+- **`Notifications` (`0x02`) / command `0x0C`** — **new**: not in this project's `NotificationsCommand` catalog (which currently tops out at `0x08`/`wearMessagePush`). Seeing an uncatalogued command specifically on the `Notifications` service is worth following up on directly, given this project's goal of handling watch-side message/notification actions.
+- **`FitnessData` (`0x07`) / `fitnessTotals` (`0x03`, already catalogued)** — confirms the service `FitnessHistory.swift` targets is live on this same channel too.
+- **Service `0x2C` / command `0x01`** — the same uncatalogued service first seen (as `0x2C`/`0x05`) in the very first live capture of this project, now also seen with a different command. Still unidentified, but evidently a service with more than one recurring message type.
+- **`DeviceConfig` (`0x01`) / `0x38`** — another instance of the already-noted recurring message.
+
 ### #2 — If it is BLE-only, does it cover everything we want (notifications out, quick-reply in), or just data sync?
 
 Even if a BLE path exists, it might be a stripped-down "metrics only" mode rather than full feature parity with Android's RFCOMM path. Needs to be checked once #1 is answered.

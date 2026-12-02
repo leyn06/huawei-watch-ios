@@ -327,6 +327,17 @@ Le porteur du projet a relayé neuf paquets de plus, copiés-collés directement
 
 Aucune tentative de déchiffrement n'a été faite sur ces paquets — il faudrait le matériel de clé de session issu d'un vrai échange d'appairage, pas encore capturé.
 
+#### Un troisième lot (treize paquets de plus) catalogue deux nouvelles trouvailles : une commande `Notifications`, et la remontée de totaux propre à `FitnessData` (2026-12-02)
+
+En-têtes uniquement cette fois (la formule et la forme de l'enveloppe sont désormais solidement confirmées — voir plus haut — donc ce passage se concentre sur l'identification service/commande) :
+
+- **`P2P` (`0x34`) / commande `0x01`** — six instances de plus, longueurs 113/113/162/162/240/240 (les deux de 240 octets ont un texte chiffré différent, donc probablement deux messages distincts de même taille plutôt que des retransmissions). Vu dix fois au total maintenant sur ces trois sessions de capture — de loin le trafic le plus fréquent sur ce canal, ce qui garde `P2P` comme candidat principal pour le trafic lié aux messages.
+- **`Workout` (`0x17`) / `workoutTotals` (`0x08`)** — deux instances de plus (262 et 368 octets).
+- **`Notifications` (`0x02`) / commande `0x0C`** — **nouveau** : pas dans le catalogue `NotificationsCommand` de ce projet (qui plafonne actuellement à `0x08`/`wearMessagePush`). Voir une commande non cataloguée précisément sur le service `Notifications` mérite d'être suivie de près, vu l'objectif de ce projet de gérer les actions de messages/notifications côté montre.
+- **`FitnessData` (`0x07`) / `fitnessTotals` (`0x03`, déjà catalogué)** — confirme que le service ciblé par `FitnessHistory.swift` est bien actif sur ce même canal aussi.
+- **Service `0x2C` / commande `0x01`** — le même service non catalogué vu pour la première fois (en tant que `0x2C`/`0x05`) dans la toute première capture en direct de ce projet, maintenant vu aussi avec une commande différente. Toujours non identifié, mais c'est visiblement un service avec plus d'un type de message récurrent.
+- **`DeviceConfig` (`0x01`) / `0x38`** — une instance de plus du message récurrent déjà noté.
+
 ### #2 — Si c'est BLE uniquement, est-ce que ça couvre tout ce qu'on veut (notifications sortantes, réponse rapide entrante), ou juste la synchro de données ?
 
 Même si un chemin BLE existe, ça pourrait être un mode "métriques seulement" allégé plutôt qu'une parité de fonctionnalités complète avec le chemin RFCOMM d'Android. À vérifier une fois la #1 résolue.
