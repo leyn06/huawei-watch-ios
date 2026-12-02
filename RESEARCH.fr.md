@@ -4,6 +4,13 @@
 
 Ce fichier garde trace de ce qui est réellement confirmé, d'où ça vient, et de ce qui reste inconnu. Garder les affirmations traçables jusqu'à une source — ce projet vit ou meurt sur le fait de ne pas deviner.
 
+## Pour reprendre : quoi capturer ensuite
+
+Tout ce qui a été capturé jusqu'ici (voir les entrées « capture en direct du protocole » sous la question ouverte #1) est du trafic de routine sur une connexion *déjà appairée* — chiffré, sans aucune clé disponible pour le déchiffrer. Le vrai échange d'appairage/authentification (`LinkParams`/`DeviceStatus`/`SecurityNegotiation`/HiChain/`Auth`/`Bond` — toute la raison d'être de `PairingPackets.swift`) n'a jamais été observé en direct. Deux pistes pour avancer, par ordre de valeur :
+
+1. **Capturer un vrai échange d'appairage.** Désappairer la montre (réglages Bluetooth iOS → oublier cet appareil, ou désappairer depuis Huawei Health) puis la réappairer de zéro avec LightBlue en écoute sur `0xFE02`/`0xFE06` pendant tout le processus, QR code inclus. Les premières étapes de ce handshake pourraient être envoyées **non chiffrées** (pas d'enveloppe `0x7C`/`0x7D`/`0x7E`) — ça permettrait de vérifier pour la première fois les formes TLV de `PairingPackets.swift` contre de vrais octets, et peut-être d'obtenir de quoi dériver des clés de session pour déchiffrer le reste. Plus engageant (perte de l'appairage actuel), d'où le fait que ce ne soit pas encore fait.
+2. **Corréler une action précise avec un paquet.** Déclencher quelque chose de concret (une notif d'appel/SMS entrant, ou ce à quoi ressemble « envoyer un message à la montre » dans Huawei Health) pendant une capture, et noter quel paquet apparaît juste après. C'est comme ça que les services non catalogués `Notifications`/`0x0C` et `0x2C` seraient identifiés. Moins d'effort, sans risque, mais ça ne confirme que *quel* message fait quoi, pas sa structure en octets (toujours chiffré).
+
 ## Demandes Antipode
 
 Les deux demandes postées jusqu'ici (voir [eliorpom-cmd/antipode](https://github.com/eliorpom-cmd/antipode) si ce processus n'est pas familier) ont été livrées et mergées — rien n'est actuellement assigné à un agent donneur au moment où ceci est écrit :

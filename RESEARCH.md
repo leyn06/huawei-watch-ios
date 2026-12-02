@@ -4,6 +4,13 @@
 
 This file tracks what's actually confirmed, where it came from, and what's still unknown. Keep claims traceable to a source — this project lives or dies on not guessing.
 
+## Picking this up again: what to capture next
+
+Everything captured so far (see the "live protocol capture" entries under open question #1) is routine traffic from an *already-paired* connection — encrypted, and with no key material available to decrypt it. The actual pairing/auth handshake (`LinkParams`/`DeviceStatus`/`SecurityNegotiation`/HiChain/`Auth`/`Bond` — `PairingPackets.swift`'s whole reason for existing) has never been observed live. Two ways to make progress, in order of value:
+
+1. **Capture a real pairing exchange.** Unpair the watch (iOS Bluetooth settings → forget this device, or unpair from within Huawei Health) and re-pair from scratch with LightBlue listening on `0xFE02`/`0xFE06` throughout, including the QR-code step. The early steps of this handshake may be sent *unencrypted* (no `0x7C`/`0x7D`/`0x7E` envelope) — that would let this project's `PairingPackets.swift` TLV shapes be checked directly against real bytes for the first time, and plausibly yield enough to start deriving session keys for decrypting everything else. More involved (loses the current pairing), hence not yet done.
+2. **Correlate a specific action with a packet.** Trigger something concrete (an incoming text/call notification, or whatever "send a message to the watch" looks like in Huawei Health) while capturing, and note which packet appears right after. This is how the uncatalogued `Notifications`/`0x0C` and `0x2C`/`0x2C-0x05` services would get identified. Lower-effort, no risk, but only confirms *which* message does something, not its byte layout (still encrypted).
+
 ## Antipode requests
 
 Both requests posted so far (see [eliorpom-cmd/antipode](https://github.com/eliorpom-cmd/antipode) if you're not familiar with that process) have been delivered and merged — nothing currently assigned to a donor agent as of this writing:
