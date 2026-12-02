@@ -62,6 +62,24 @@ public enum HuaweiService: UInt8 {
     case p2p = 0x34
 }
 
+// Service IDs observed live on a real Watch Fit 4 (see RESEARCH.md,
+// "live protocol capture" entries under open question #1) but not yet
+// identified against any upstream `packets/*.java` service byte, so not
+// added above as guessed-at cases:
+//
+//   - `0x1F` — seen with commands 0x01, 0x02 (both encrypted) and 0x03
+//     (plaintext, carrying the generic 0x7F/len-4/0x000186A0 field also
+//     seen on `weather`/`gpsAndTime` — see RESEARCH.md).
+//   - `0x2C` — seen with commands 0x01 and 0x05; the very first live
+//     capture this project ever made was `0x2C`/`0x05`, recurring often
+//     enough on an idle connection to suggest a periodic status/health
+//     push rather than anything user-triggered.
+//
+// Neither has a confirmed name. Don't guess one in without a source —
+// correlating a specific phone-side action with a live capture (see
+// RESEARCH.md's "picking this up again" section) is the way to resolve
+// these, not elimination/pattern-matching against the list above.
+
 /// Commands within the DeviceConfig service (0x01) — pairing, bonding,
 /// time sync, battery, device/product info, security negotiation (HiChain).
 /// This is the service most relevant to initial device setup/pairing.
@@ -112,6 +130,10 @@ public enum NotificationsCommand: UInt8 {
     /// Phone -> watch: Do-Not-Disturb-while-not-worn on/off. Not a
     /// messaging command — see the correction note above.
     case wearMessagePush = 0x08
+    // `0x0C` observed live on a real device (RESEARCH.md, 2026-12-02)
+    // but not yet identified — not added above as a guessed-at case.
+    // Worth prioritizing: this is the Notifications service, and this
+    // project's actual goal includes watch-side message handling.
 }
 
 /// Commands within the Contacts service (0x03).
