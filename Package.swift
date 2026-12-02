@@ -10,17 +10,28 @@ let package = Package(
         .macOS(.v12)
     ],
     products: [
-        .library(name: "AntipodeProtocol", targets: ["AntipodeProtocol"])
+        .library(name: "AntipodeProtocol", targets: ["AntipodeProtocol"]),
+        .library(name: "AntipodeBluetooth", targets: ["AntipodeBluetooth"])
     ],
     targets: [
         .target(
             name: "AntipodeProtocol",
             path: "Sources/AntipodeProtocol"
         ),
+        .target(
+            name: "AntipodeBluetooth",
+            dependencies: ["AntipodeProtocol"],
+            path: "Sources/AntipodeBluetooth"
+        ),
         .testTarget(
             name: "AntipodeProtocolTests",
             dependencies: ["AntipodeProtocol"],
             path: "Tests/AntipodeProtocolTests"
+        ),
+        .testTarget(
+            name: "AntipodeBluetoothTests",
+            dependencies: ["AntipodeBluetooth"],
+            path: "Tests/AntipodeBluetoothTests"
         )
     ]
 )
