@@ -28,13 +28,13 @@
 // SCOPE NOTE: this ports the TLV *shapes* — what bytes go in which tag
 // — plus the orchestration that's confirmed and self-contained
 // (`AuthRequest`'s challenge/nonce, via `HuaweiCrypto.digestChallenge`).
-// It does NOT yet fully resolve where every input byte for `BondRequest`
-// comes from end to end: `GetBondRequest.java` reads an `iv` straight
-// from `paramsProvider.getIv()` and a `secretKey` straight from
-// `paramsProvider.getSecretKey()` without this reading having traced
-// either back to where they're first set — that's a genuine gap, not
-// an oversight, and is called out again below on `BondRequest` itself
-// rather than guessed at.
+// It does NOT yet model the *session state* `BondRequest`'s `iv` and
+// `secretKey` are read from upstream (`paramsProvider.getIv()` /
+// `paramsProvider.getSecretKey()`) — that state now has a fully traced,
+// sourced origin (see `BondRequest`'s own doc comment below), but no
+// Swift type owns it yet, since nothing in this project runs a live
+// pairing session yet. Modeling it is future work, not a gap in
+// understanding.
 
 import Foundation
 
@@ -342,19 +342,57 @@ public struct BondParamsResponse: Equatable {
 
 // MARK: - Bond (service 0x01 / command 0x0E)
 
-/// **Open gap**: `GetBondRequest.java` reads `iv` straight from
-/// `paramsProvider.getIv()` and the plaintext `secretKey` it encrypts
-/// straight from `paramsProvider.getSecretKey()`, neither of which this
-/// reading has traced back to where it's first set (`iv` in particular
-/// isn't assigned anywhere in any of the pairing-request classes read
-/// so far). What *is* confirmed, from `GetBondRequest.createRequest()`:
-/// the `key` field below is
+/// The `key` field below is
 /// `HuaweiCrypto.encryptBondingKey(encryptMethod:data:key:iv:)` (already
-/// ported in Crypto.swift) applied to that `secretKey`, using as the
-/// *encryption* key either `AuthRequest`'s `firstKey` (HiChain-Lite,
+/// ported in Crypto.swift) applied to a plaintext `secretKey`, using as
+/// the *encryption* key either `AuthRequest`'s `firstKey` (HiChain-Lite,
 /// `authMode == 0x02`) or a fresh `HuaweiCrypto.createSecretKey(macAddress:)`
 /// (every other branch that reaches `Bond` — Normal mode for BLE/AW
 /// devices, since HiChain-full never sends `Bond` at all).
+///
+/// **Previously an open gap, now traced end to end** (both `iv` and the
+/// plaintext `secretKey` upstream's `GetBondRequest.createRequest()`
+/// reads from `paramsProvider`, confirmed from
+/// `HuaweiPacket.ParamsProvider` and its callers — none of this is
+/// assigned inside `GetBondRequest` itself, which only reads it):
+///
+/// - **`iv`** comes from `ParamsProvider.getIv()`, computed fresh on
+///   every call rather than stored: when `deviceSupportType == 0x04` it's
+///   a plain `HuaweiCrypto.generateNonce()` (16 fully random bytes, no
+///   counter) — a selector this project hasn't ported yet, since nothing
+///   here drives a live session to read `deviceSupportType` from.
+///   Otherwise it's exactly `Crypto.swift`'s already-ported
+///   `HuaweiCrypto.initializationVector(counter:)`: 12 fresh random bytes
+///   followed by the big-endian low 32 bits of an incrementing counter.
+///   That counter isn't arbitrary either — `GetBondParamsRequest`'s
+///   response handler seeds it from the watch's own `BondParams` reply
+///   (`encryptionCounter`, this file's TLV tag `0x09`, read a few lines
+///   above), so a reconnecting session resumes the counter where the
+///   watch last saw it rather than risking IV/counter reuse.
+/// - **`secretKey`** has no single source — which one applies depends on
+///   which auth path is live, each one sourced to a distinct call site:
+///   on a device with no key saved yet, `HuaweiSupportProvider
+///   .createSecretKey()` generates 16 random bytes and persists them
+///   locally; `GetHiChainRequest`'s very first bind step keys off
+///   `SHA-256(hex(pinCode))` instead; a HiChain-full bind's step 3
+///   AES-GCM-decrypts an `authToken` and calls `setSecretKey` on it
+///   ("Set secret key" in upstream's own log); and a successful bind's
+///   closing step 4 derives a fresh long-term key via
+///   `HKDF-SHA256(sessionKey, salt: randSelf‖randPeer,
+///   info: "hichain_return_key", 32 bytes)`. None of this is state this
+///   project has anywhere to put yet — it belongs to a future
+///   pairing-session type, not to `Crypto.swift` (pure algorithms) or
+///   this file (pure packet shapes).
+///
+/// One live-capture puzzle this sharpens rather than resolves: two
+/// `P2P` (`0x34`/`0x01`) packets this project captured share the first
+/// 8 bytes of their 16-byte IV and differ only in the last 8 (see
+/// RESEARCH.md's P2P section) — the *reverse* of what
+/// `initializationVector(counter:)` produces, where the first 12 bytes
+/// are the fresh-random part and only the last 4 are counter-derived.
+/// Left open rather than guessed at: whether `P2P` routes its IV through
+/// a different mechanism entirely, or the hand-transcribed capture has
+/// an error (this project has had transcription slips before).
 public struct BondRequest: Equatable {
     public var clientSerial: [UInt8]
     /// Pre-encrypted — see the type-level doc comment for how upstream
