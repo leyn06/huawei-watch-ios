@@ -30,6 +30,7 @@ The protocol layer below is transport-agnostic: pure Swift that encodes, decodes
 - **`FitnessHistory.swift`** — parses step and sleep history records read back from the watch.
 - **`FitnessConfiguration.swift`** — builds the user-profile and daily-step-goal requests sent to the watch.
 - **`HealthKitMapping.swift`** — maps parsed fitness samples onto HealthKit sample kinds and units (the platform-agnostic half of HealthKit export; see [`HEALTHKIT_MAPPING.md`](./HEALTHKIT_MAPPING.md) for the full design, including what still needs a real iOS target).
+- **`PacketCatalog.swift`** — a small debugging helper that turns a captured packet's `(serviceId, commandId)` pair into a human-readable name (e.g. `deviceConfig.linkParams`) using only what's already catalogued in `Commands.swift`, to speed up analyzing new live captures (see `RESEARCH.md`).
 
 CI (`.github/workflows/test.yml`) runs the whole suite on `macos-15` (CryptoKit/CommonCrypto require a real Apple platform) on every push to `main`.
 
