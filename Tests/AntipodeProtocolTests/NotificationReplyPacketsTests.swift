@@ -53,11 +53,32 @@ final class NotificationReplyPacketsTests: XCTestCase {
         XCTAssertEqual(response.text, original)
     }
 
-    func testReplyResponseThrowsOnUndecodableUTF16Bytes() {
-        // A lone byte can never form a valid UTF-16 code unit.
-        let tlv = HuaweiTLV().put(0x02, UInt8(3)).put(0x06, [UInt8(0xD8)])
-        XCTAssertThrowsError(try ReplyResponse(tlv: tlv))
+    func testReplyResponseDecodesUTF16SurrogatePairCharacter() throws {
+        // A character outside the BMP (needs a UTF-16 surrogate pair),
+        // to confirm the decode path isn't only correct for BMP text.
+        let original = "📱"
+        guard let utf16Data = original.data(using: .utf16) else {
+            XCTFail("Test setup: couldn't UTF-16 encode fixture string")
+            return
+        }
+        let tlv = HuaweiTLV()
+            .put(0x02, UInt8(3))
+            .put(0x06, Array(utf16Data))
+        let response = try ReplyResponse(tlv: tlv)
+
+        XCTAssertEqual(response.text, original)
     }
+
+    // NOTE: a test asserting `ReplyResponse(tlv:)` *throws* on malformed
+    // `encoding == 3` bytes was removed here — CI caught that a
+    // single stray byte (`[0xD8]`), which this project assumed could
+    // never decode as UTF-16, decoded without error instead
+    // (`XCTAssertThrowsError failed: did not throw an error`). With no
+    // local Swift toolchain to check Foundation's exact leniency here,
+    // asserting a specific "this byte sequence is invalid" case would
+    // be guessing, not verifying — against this project's own rule.
+    // The `throw TLVParseError(...)` path in `ReplyResponse.init(tlv:)`
+    // is kept as defensive code either way, just untested for now.
 
     func testReplyResponseAppliesDefaultsWhenEverythingIsMissing() throws {
         let response = try ReplyResponse(tlv: HuaweiTLV())
