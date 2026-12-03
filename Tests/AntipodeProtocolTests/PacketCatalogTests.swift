@@ -44,11 +44,16 @@ final class HuaweiPacketCatalogTests: XCTestCase {
         )
     }
 
-    func testServiceWithNoPerCommandEnumGivesNilRatherThanGuessing() {
+    func testServiceWithNoPerCommandEnumGivesServiceSlashHexNotNil() {
         // p2p (0x34) is catalogued by name but has no per-command enum
-        // yet -- describeCommand has nothing to look up, so this must
-        // come back nil, not a guessed string.
-        XCTAssertNil(HuaweiPacketCatalog.describe(serviceId: 0x34, commandId: 0x01))
+        // yet -- describeCommand has nothing to look up for it, so this
+        // falls through to the same "<service>/0xNN" shape as a known
+        // service with an uncatalogued command (the service name is
+        // still useful even with no command name to pair it with).
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x34, commandId: 0x01),
+            "p2p/0x01"
+        )
     }
 
     func testUnknownServiceGivesNil() {
