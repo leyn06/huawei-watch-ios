@@ -166,6 +166,83 @@ public enum HuaweiPairingStep: Equatable {
     case expandCapability
 }
 
+public extension HuaweiPairingStep {
+    /// The `(serviceId, commandId)` pair this step sends on the wire,
+    /// for the subset of steps where that's actually confirmed from a
+    /// source already in this project — PairingPackets.swift's own MARK
+    /// comments, an identically-named Commands.swift case (not merely a
+    /// similar-looking one), or an explicit cross-reference comment on
+    /// the step's own declaration above.
+    ///
+    /// Returns `nil` for everything else, deliberately: `setTime`,
+    /// `hiChainExchange` (a multi-step exchange with no single id — see
+    /// `HuaweiHiChainOperation`), `acceptAgreements`, `activityType`,
+    /// `wearStatus`, `connectStatus`, `doNotDisturbSettings`,
+    /// `menstrualCapability`, `heartRateNotifyCapability`,
+    /// `fitnessUserInfo`, `fitnessThresholds`, `fitnessGoal`, and
+    /// `notificationSettings` don't have a confirmed numeric ID
+    /// documented anywhere in this project yet. Several of them have a
+    /// Commands.swift case that merely *looks* plausible (e.g.
+    /// `fitnessGoal` vs. `FitnessDataCommand.motionGoal`,
+    /// `fitnessThresholds` vs. `.mediumToStrengthThreshold`) — matching
+    /// those in would be exactly the "elimination/pattern-matching"
+    /// Commands.swift's own header warns against, so they're left
+    /// unmapped on purpose rather than guessed at.
+    var confirmedWireIdentifier: (serviceId: UInt8, commandId: UInt8)? {
+        let deviceConfig = HuaweiService.deviceConfig.rawValue
+        let notifications = HuaweiService.notifications.rawValue
+        let fitnessData = HuaweiService.fitnessData.rawValue
+
+        switch self {
+        case .linkParams:
+            return (deviceConfig, DeviceConfigCommand.linkParams.rawValue)
+        case .deviceStatus:
+            return (deviceConfig, DeviceConfigCommand.deviceStatus.rawValue)
+        case .securityNegotiation:
+            // No DeviceConfigCommand case (see that enum's own note on
+            // HiChain/SecurityNegotiation); 0x33 is PairingPackets.swift's
+            // `SecurityNegotiation` MARK comment.
+            return (deviceConfig, 0x33)
+        case .pinCodeRequest:
+            // Likewise no DeviceConfigCommand case; 0x2C is
+            // PairingPackets.swift's `PinCode` MARK comment.
+            return (deviceConfig, 0x2C)
+        case .auth:
+            return (deviceConfig, DeviceConfigCommand.auth.rawValue)
+        case .bondParams:
+            return (deviceConfig, DeviceConfigCommand.bondParams.rawValue)
+        case .bond:
+            return (deviceConfig, DeviceConfigCommand.bond.rawValue)
+        case .productInfo:
+            return (deviceConfig, DeviceConfigCommand.productInfo.rawValue)
+        case .batteryLevel:
+            return (deviceConfig, DeviceConfigCommand.batteryLevel.rawValue)
+        case .supportedServices:
+            return (deviceConfig, DeviceConfigCommand.supportedServices.rawValue)
+        case .activateOnLift:
+            return (deviceConfig, DeviceConfigCommand.activateOnLift.rawValue)
+        case .wearLocation:
+            return (deviceConfig, DeviceConfigCommand.wearLocation.rawValue)
+        case .navigateOnRotate:
+            return (deviceConfig, DeviceConfigCommand.navigateOnRotate.rawValue)
+        case .expandCapability:
+            // See this case's own doc comment above: service 0x01 /
+            // command 0x37, confirmed but deliberately not queued yet.
+            return (deviceConfig, 0x37)
+        case .notificationCapabilities:
+            return (notifications, NotificationsCommand.notificationCapabilities.rawValue)
+        case .notificationConstraints:
+            return (notifications, NotificationsCommand.notificationConstraints.rawValue)
+        case .wearMessagePushSetting:
+            return (notifications, NotificationsCommand.wearMessagePush.rawValue)
+        case .runPaceConfig:
+            return (fitnessData, FitnessDataCommand.runPaceConfig.rawValue)
+        default:
+            return nil
+        }
+    }
+}
+
 /// Which secure-pairing branch `HuaweiSupportProvider.initializeDeviceDealHiChain()`
 /// takes. This is a genuine three-way branch, not the hiChain-vs-simple
 /// split this type modeled before: `.normal` is the *only* branch that

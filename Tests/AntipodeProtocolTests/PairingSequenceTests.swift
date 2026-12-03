@@ -211,4 +211,65 @@ final class PairingSequenceTests: XCTestCase {
         XCTAssertFalse(HuaweiPairingSequence.coreConfigurationQueue.contains(.expandCapability))
         XCTAssertFalse(HuaweiPairingSequence.dynamicServicesQueue.contains(.expandCapability))
     }
+
+    // MARK: - confirmedWireIdentifier
+
+    func testBondingStepsHaveTheirConfirmedWireIdentifiers() {
+        XCTAssertEqual(HuaweiPairingStep.linkParams.confirmedWireIdentifier?.serviceId, 0x01)
+        XCTAssertEqual(HuaweiPairingStep.linkParams.confirmedWireIdentifier?.commandId, 0x01)
+        XCTAssertEqual(HuaweiPairingStep.deviceStatus.confirmedWireIdentifier?.commandId, 0x16)
+        XCTAssertEqual(HuaweiPairingStep.securityNegotiation.confirmedWireIdentifier?.commandId, 0x33)
+        XCTAssertEqual(HuaweiPairingStep.pinCodeRequest.confirmedWireIdentifier?.commandId, 0x2C)
+        XCTAssertEqual(HuaweiPairingStep.auth.confirmedWireIdentifier?.commandId, 0x13)
+        XCTAssertEqual(HuaweiPairingStep.bondParams.confirmedWireIdentifier?.commandId, 0x0F)
+        XCTAssertEqual(HuaweiPairingStep.bond.confirmedWireIdentifier?.commandId, 0x0E)
+    }
+
+    func testCoreConfigurationStepsHaveTheirConfirmedWireIdentifiers() {
+        XCTAssertEqual(HuaweiPairingStep.productInfo.confirmedWireIdentifier?.commandId, 0x07)
+        XCTAssertEqual(HuaweiPairingStep.batteryLevel.confirmedWireIdentifier?.commandId, 0x08)
+        XCTAssertEqual(HuaweiPairingStep.supportedServices.confirmedWireIdentifier?.commandId, 0x02)
+        // All DeviceConfig (service 0x01), consistent with everything
+        // else mapped on this branch.
+        for step in [HuaweiPairingStep.productInfo, .batteryLevel, .supportedServices] {
+            XCTAssertEqual(step.confirmedWireIdentifier?.serviceId, 0x01)
+        }
+    }
+
+    func testDynamicServiceStepsOutsideDeviceConfigHaveTheirConfirmedWireIdentifiers() {
+        // Tuples aren't Equatable, so compare each field rather than
+        // the whole pair with XCTAssertEqual.
+        func assertIdentifier(_ step: HuaweiPairingStep, _ serviceId: UInt8, _ commandId: UInt8, line: UInt = #line) {
+            XCTAssertEqual(step.confirmedWireIdentifier?.serviceId, serviceId, line: line)
+            XCTAssertEqual(step.confirmedWireIdentifier?.commandId, commandId, line: line)
+        }
+
+        assertIdentifier(.activateOnLift, 0x01, 0x09)
+        assertIdentifier(.wearLocation, 0x01, 0x1A)
+        assertIdentifier(.navigateOnRotate, 0x01, 0x1B)
+        assertIdentifier(.notificationCapabilities, 0x02, 0x05)
+        assertIdentifier(.notificationConstraints, 0x02, 0x02)
+        assertIdentifier(.wearMessagePushSetting, 0x02, 0x08)
+        assertIdentifier(.runPaceConfig, 0x07, 0x28)
+        assertIdentifier(.expandCapability, 0x01, 0x37)
+    }
+
+    func testStepsWithNoSourcedIdentifierReturnNilRatherThanGuessing() {
+        // Every one of these either has no confirmed numeric ID
+        // anywhere in this project, or (hiChainExchange) genuinely has
+        // no single id to report -- none should be guessed at.
+        XCTAssertNil(HuaweiPairingStep.setTime.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.hiChainExchange(operation: .auth, step: 1).confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.acceptAgreements.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.activityType.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.wearStatus.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.connectStatus.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.doNotDisturbSettings.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.menstrualCapability.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.heartRateNotifyCapability.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.fitnessUserInfo.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.fitnessThresholds.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.fitnessGoal.confirmedWireIdentifier)
+        XCTAssertNil(HuaweiPairingStep.notificationSettings.confirmedWireIdentifier)
+    }
 }
