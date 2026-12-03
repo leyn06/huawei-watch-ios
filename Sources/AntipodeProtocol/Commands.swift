@@ -107,19 +107,20 @@ public enum DeviceConfigCommand: UInt8 {
     // SecurityNegotiation inner classes when porting the handshake.
 }
 
-/// Commands within the Notifications service (0x02) — phone -> watch
-/// notification mirroring. **Correction** (checked directly against
-/// `Notifications.java` and `SetWearMessagePushRequest.java` upstream,
-/// after an earlier, wrong guess here): every command below is phone ->
-/// watch. `notificationAction` is how the *phone* pushes a notification's
-/// title/sender/body to the watch to display — not a watch -> phone
-/// action. `wearMessagePush` is a Do-Not-Disturb-while-not-worn on/off
-/// toggle (`SetWearMessagePushRequest` reads a boolean DND preference
-/// and sends it) — nothing to do with messaging at all, despite the
-/// name. See RESEARCH.md open question #4: Gadgetbridge does not appear
-/// to implement any watch -> phone message/reply path for Huawei
-/// devices at all, so "send a message from the watch" has no known
-/// reference implementation to port from yet.
+/// Commands within the Notifications service (0x02). **Correction to an
+/// earlier correction** (checked directly against `Notifications.java`,
+/// `HuaweiNotificationsManager.java`, `AsynchronousResponse.java` and
+/// `SendSMSReplyAck.java` upstream, 2026-12-03): most commands below are
+/// phone -> watch, but a watch -> phone reply path *does* exist —
+/// `notificationReply` (`0x10`) — contradicting what this file's
+/// previous note claimed. `notificationAction` is how the *phone*
+/// pushes a notification's title/sender/body to the watch to display.
+/// `wearMessagePush` is a Do-Not-Disturb-while-not-worn on/off toggle
+/// (`SetWearMessagePushRequest` reads a boolean DND preference and sends
+/// it) — nothing to do with messaging, despite the name. See
+/// `NotificationReplyPackets.swift` for the full `notificationReply`
+/// port (`ReplyResponse`/`ReplyAck`), which is this project's strongest
+/// lead yet on its stated "send a message from the watch" goal.
 public enum NotificationsCommand: UInt8 {
     /// Phone -> watch: push a notification (title/sender/body, optional
     /// vibrate) for the watch to display.
@@ -132,8 +133,12 @@ public enum NotificationsCommand: UInt8 {
     case wearMessagePush = 0x08
     // `0x0C` observed live on a real device (RESEARCH.md, 2026-12-02)
     // but not yet identified — not added above as a guessed-at case.
-    // Worth prioritizing: this is the Notifications service, and this
-    // project's actual goal includes watch-side message handling.
+    /// Watch -> phone: the user replied to (or sent a canned reply for)
+    /// a mirrored notification. Phone -> watch: `ReplyAck` on the same
+    /// command id acknowledges it (SMS replies only). Confirmed live in
+    /// `Notifications.java`'s `NotificationReply` inner class — see
+    /// `NotificationReplyPackets.swift` for the full TLV port.
+    case notificationReply = 0x10
 }
 
 /// Commands within the Contacts service (0x03).

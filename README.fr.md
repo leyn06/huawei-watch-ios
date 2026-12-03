@@ -31,6 +31,7 @@ La couche protocole ci-dessous est indépendante du transport : du Swift pur qui
 - **`FitnessConfiguration.swift`** — construit les requêtes de profil utilisateur et d'objectif de pas quotidien envoyées à la montre.
 - **`HealthKitMapping.swift`** — fait correspondre les échantillons de fitness analysés aux types et unités d'échantillon HealthKit (la moitié indépendante de la plateforme de l'export HealthKit ; voir [`HEALTHKIT_MAPPING.md`](./HEALTHKIT_MAPPING.fr.md) pour la conception complète, y compris ce qui a encore besoin d'une vraie cible iOS).
 - **`PacketCatalog.swift`** — un petit outil de debug qui transforme le couple `(serviceId, commandId)` d'un paquet capturé en un nom lisible (ex. `deviceConfig.linkParams`), en se basant uniquement sur ce qui est déjà catalogué dans `Commands.swift`, pour accélérer l'analyse des nouvelles captures en direct (voir `RESEARCH.md`).
+- **`NotificationReplyPackets.swift`** — l'échange de réponse montre → téléphone (service `Notifications`, commande `0x10`) : `ReplyResponse` (le texte de réponse tapé ou choisi par l'utilisateur sur la montre) et `ReplyAck`. La piste la plus solide à ce jour pour "envoyer un message depuis la montre" — voir la question ouverte #4 de `RESEARCH.md`, qui corrige une affirmation précédente erronée selon laquelle aucun chemin de ce type n'existait en amont.
 
 La CI (`.github/workflows/test.yml`) exécute toute la suite sur `macos-15` (CryptoKit/CommonCrypto exigent une vraie plateforme Apple) à chaque push sur `main`.
 
