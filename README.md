@@ -32,6 +32,7 @@ The protocol layer below is transport-agnostic: pure Swift that encodes, decodes
 - **`HealthKitMapping.swift`** — maps parsed fitness samples onto HealthKit sample kinds and units (the platform-agnostic half of HealthKit export; see [`HEALTHKIT_MAPPING.md`](./HEALTHKIT_MAPPING.md) for the full design, including what still needs a real iOS target).
 - **`PacketCatalog.swift`** — a small debugging helper that turns a captured packet's `(serviceId, commandId)` pair into a human-readable name (e.g. `deviceConfig.linkParams`) using only what's already catalogued in `Commands.swift`, to speed up analyzing new live captures (see `RESEARCH.md`).
 - **`NotificationReplyPackets.swift`** — the watch → phone reply exchange (`Notifications` service, command `0x10`): `ReplyResponse` (the reply text the user typed or picked on the watch) and `ReplyAck`. This project's strongest lead yet on "send a message from the watch" — see `RESEARCH.md` open question #4, which corrects an earlier wrong claim that no such path existed upstream.
+- **`P2PPackets.swift`** — the generic `P2P` (service `0x34`) envelope that several unrelated sub-services (calendar sync, canned replies, contacts, workout/track sync, ...) are multiplexed over by `srcPackage`/`dstPackage`, not by `commandId`. Covers the shared envelope only, not any individual sub-service's own payload format.
 
 CI (`.github/workflows/test.yml`) runs the whole suite on `macos-15` (CryptoKit/CommonCrypto require a real Apple platform) on every push to `main`.
 
