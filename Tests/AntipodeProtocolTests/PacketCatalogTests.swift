@@ -48,14 +48,32 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x2C, commandId: 0x01),
             "fileDownload2C.fileDownloadInit"
         )
+        // 0x01/0x12 (ActivityType) and 0x01/0x38 (PermissionCheck) --
+        // resolved 2026-12-04 from a real live capture session; see
+        // testKnownServiceWithUncatalogedCommandGivesServiceSlashHex's
+        // note on why the uncatalogued-command case below now uses a
+        // different command id.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x01, commandId: 0x12),
+            "deviceConfig.activityType"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x01, commandId: 0x38),
+            "deviceConfig.permissionCheck"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {
-        // 0x01/0x38 -- seen repeatedly live (RESEARCH.md) but not yet a
-        // named DeviceConfigCommand case.
+        // 0x01/0x38 was seen repeatedly live (RESEARCH.md) and used
+        // here as the uncatalogued-command example when this test was
+        // first written, but it's since been identified as
+        // PermissionCheck (see testKnownServiceAndCommandGivesDottedName
+        // above) -- 0x01/0x14 is used instead below: adjacent to the
+        // known 0x13 (Auth), never claimed as any DeviceConfigCommand
+        // case.
         XCTAssertEqual(
-            HuaweiPacketCatalog.describe(serviceId: 0x01, commandId: 0x38),
-            "deviceConfig/0x38"
+            HuaweiPacketCatalog.describe(serviceId: 0x01, commandId: 0x14),
+            "deviceConfig/0x14"
         )
         // 0x02/0x0C -- seen live on Notifications but not catalogued.
         XCTAssertEqual(

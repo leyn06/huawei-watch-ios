@@ -96,6 +96,13 @@ public enum DeviceConfigCommand: UInt8 {
     case bond = 0x0E
     case bondParams = 0x0F
     case phoneInfo = 0x10
+    /// Confirmed live (2026-12-04): a real capture of this command's
+    /// response was a bare generic result-code tag (`0x7F` = `0x186A3`,
+    /// see `HuaweiResultCode` in ResultCode.swift) — upstream's own
+    /// `ActivityType.Response.parseTlv()` is a no-op (it reads nothing
+    /// at all), so this project doesn't know what, if anything, this
+    /// command's response carries beyond that result code either.
+    case activityType = 0x12
     case auth = 0x13
     case deviceStatus = 0x16
     case wearLocation = 0x1A
@@ -106,6 +113,20 @@ public enum DeviceConfigCommand: UInt8 {
     /// case" note; confirmed and named here from `DeviceConfig.java`'s
     /// `PinCode` inner class, 2026-12-04.
     case pinCode = 0x2C
+    /// A device capability query, unrelated to time zones despite
+    /// sitting right before `timeZoneId` numerically: a bitmap of which
+    /// "new sync" variants (tru-sleep/RRI/GPS) this device supports,
+    /// which is how the two parallel file-download services
+    /// (`FileDownload2CCommand`'s service `0x2C`, vs. the still-unported
+    /// older `FileDownloadService0A`) are chosen between per data type.
+    /// Both `FileDownloadService0A.java`'s and `FileDownloadService2C.java`'s
+    /// own doc comments point here directly ("Which one is used is
+    /// reported by the band in 0x01 0x31"). Confirmed and named here
+    /// from `DeviceConfig.java`'s `SettingRelated` inner class
+    /// (`id = 0x31`), 2026-12-04. See `SettingRelatedRequest`/
+    /// `SettingRelatedResponse` in DeviceCapabilityPackets.swift for the
+    /// actual request/bitmap-parsing port.
+    case settingRelated = 0x31
     case timeZoneId = 0x32
     /// HiChain-full's security negotiation step. Previously referenced
     /// in `PairingSequence.swift` as a bare `0x33` literal with a "no
@@ -117,6 +138,18 @@ public enum DeviceConfigCommand: UInt8 {
     // constant upstream — it's a multi-step exchange; see
     // DeviceConfig.java's HiChain inner class when porting the
     // handshake.
+    /// A **watch-initiated** request (upstream's own comment on
+    /// `PermissionCheckRequest`: "NOTE: request from the watch") asking
+    /// the phone to confirm whether a given permission is granted;
+    /// `PermissionCheckResponse` echoes the permission back alongside a
+    /// status. Resolves this project's previously-uncatalogued "`01
+    /// 38`" exchange (RESEARCH.md open question #1, first seen
+    /// 2026-12-02, sitting numerically right after the known `0x37`
+    /// `ExpandCapability`) — confirmed live again on 2026-12-04 as two
+    /// back-to-back encrypted `01`/`38` packets, consistent with this
+    /// being exactly a request/response pair. See
+    /// `PermissionCheckPackets.swift`.
+    case permissionCheck = 0x38
 }
 
 /// Commands within the Ephemeris service (0x1F). All three confirmed
