@@ -28,6 +28,26 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x03),
             "fitnessData.fitnessTotals"
         )
+        // 0x1F (Ephemeris) and 0x2C (FileDownload2C) -- resolved
+        // 2026-12-04 (RESEARCH.md); previously unidentified services,
+        // see testUnknownServiceGivesNil's note on why the nil case now
+        // uses a different, still-genuinely-unknown service id.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1F, commandId: 0x01),
+            "ephemeris.operatorData"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1F, commandId: 0x03),
+            "ephemeris.fileStatus"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x2C, commandId: 0x05),
+            "fileDownload2C.blockResponse"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x2C, commandId: 0x01),
+            "fileDownload2C.fileDownloadInit"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {
@@ -57,9 +77,13 @@ final class HuaweiPacketCatalogTests: XCTestCase {
     }
 
     func testUnknownServiceGivesNil() {
-        // 0x1F and 0x2C are observed live (RESEARCH.md) but not in
-        // HuaweiService at all -- must never fabricate a name for them.
-        XCTAssertNil(HuaweiPacketCatalog.describe(serviceId: 0x1F, commandId: 0x01))
-        XCTAssertNil(HuaweiPacketCatalog.describe(serviceId: 0x2C, commandId: 0x05))
+        // 0x1F and 0x2C were observed live (RESEARCH.md) but, at the
+        // time this test was first written, not yet in HuaweiService at
+        // all -- the whole point of the test was that an unrecognized
+        // service must never get a fabricated name. Both are now
+        // resolved and catalogued (Ephemeris / FileDownload2C, see
+        // above), so this test now uses 0x99 instead: a byte that is
+        // not, and has never been claimed to be, a HuaweiService case.
+        XCTAssertNil(HuaweiPacketCatalog.describe(serviceId: 0x99, commandId: 0x01))
     }
 }

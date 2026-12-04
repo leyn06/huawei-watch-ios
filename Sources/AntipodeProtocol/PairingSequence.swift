@@ -199,14 +199,9 @@ public extension HuaweiPairingStep {
         case .deviceStatus:
             return (deviceConfig, DeviceConfigCommand.deviceStatus.rawValue)
         case .securityNegotiation:
-            // No DeviceConfigCommand case (see that enum's own note on
-            // HiChain/SecurityNegotiation); 0x33 is PairingPackets.swift's
-            // `SecurityNegotiation` MARK comment.
-            return (deviceConfig, 0x33)
+            return (deviceConfig, DeviceConfigCommand.securityNegotiation.rawValue)
         case .pinCodeRequest:
-            // Likewise no DeviceConfigCommand case; 0x2C is
-            // PairingPackets.swift's `PinCode` MARK comment.
-            return (deviceConfig, 0x2C)
+            return (deviceConfig, DeviceConfigCommand.pinCode.rawValue)
         case .auth:
             return (deviceConfig, DeviceConfigCommand.auth.rawValue)
         case .bondParams:

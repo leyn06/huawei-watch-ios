@@ -60,25 +60,25 @@ public enum HuaweiService: UInt8 {
     case earphones = 0x2B
     case menstrual = 0x32
     case p2p = 0x34
+    /// Satellite ephemeris data for a faster GPS fix. **Resolved
+    /// 2026-12-04** (was previously an unidentified service observed
+    /// live as `0x1F`/commands `0x01`,`0x02` encrypted, `0x03` plaintext
+    /// — a confirmed match against `Ephemeris.java`'s three commands;
+    /// see `EphemerisCommand`).
+    case ephemeris = 0x1F
+    /// File downloading (watch -> phone), e.g. sleep/RRI/GPS/PDR data
+    /// files. **Resolved 2026-12-04** (was previously an unidentified
+    /// service observed live as `0x2C`/commands `0x01` and `0x05` — the
+    /// very first live capture this project ever made). Named
+    /// `fileDownload2C` rather than something friendlier because
+    /// upstream's own class is literally called `FileDownloadService2C`
+    /// — its own doc comment calls it the download path "for 'older'
+    /// devices/implementations", noting "newer ones might be using
+    /// service id 0x2c" too, which reads as upstream itself being
+    /// unsure of the exact generational boundary; not resolved further
+    /// here. See `FileDownload2CCommand`.
+    case fileDownload2C = 0x2C
 }
-
-// Service IDs observed live on a real Watch Fit 4 (see RESEARCH.md,
-// "live protocol capture" entries under open question #1) but not yet
-// identified against any upstream `packets/*.java` service byte, so not
-// added above as guessed-at cases:
-//
-//   - `0x1F` — seen with commands 0x01, 0x02 (both encrypted) and 0x03
-//     (plaintext, carrying the generic 0x7F/len-4/0x000186A0 field also
-//     seen on `weather`/`gpsAndTime` — see RESEARCH.md).
-//   - `0x2C` — seen with commands 0x01 and 0x05; the very first live
-//     capture this project ever made was `0x2C`/`0x05`, recurring often
-//     enough on an idle connection to suggest a periodic status/health
-//     push rather than anything user-triggered.
-//
-// Neither has a confirmed name. Don't guess one in without a source —
-// correlating a specific phone-side action with a live capture (see
-// RESEARCH.md's "picking this up again" section) is the way to resolve
-// these, not elimination/pattern-matching against the list above.
 
 /// Commands within the DeviceConfig service (0x01) — pairing, bonding,
 /// time sync, battery, device/product info, security negotiation (HiChain).
@@ -100,11 +100,47 @@ public enum DeviceConfigCommand: UInt8 {
     case deviceStatus = 0x16
     case wearLocation = 0x1A
     case navigateOnRotate = 0x1B
+    /// The PIN-code exchange step during pairing (watch displays a code
+    /// or QR, phone confirms it). Previously referenced in
+    /// `PairingSequence.swift` as a bare `0x2C` literal with a "no enum
+    /// case" note; confirmed and named here from `DeviceConfig.java`'s
+    /// `PinCode` inner class, 2026-12-04.
+    case pinCode = 0x2C
     case timeZoneId = 0x32
-    // HiChain (secure pairing handshake) and SecurityNegotiation don't
-    // carry a single top-level `id` constant upstream — they're
-    // multi-step exchanges; see DeviceConfig.java's HiChain/
-    // SecurityNegotiation inner classes when porting the handshake.
+    /// HiChain-full's security negotiation step. Previously referenced
+    /// in `PairingSequence.swift` as a bare `0x33` literal with a "no
+    /// enum case" note; confirmed and named here from
+    /// `DeviceConfig.java`'s `SecurityNegotiation` inner class,
+    /// 2026-12-04.
+    case securityNegotiation = 0x33
+    // HiChain itself still doesn't carry a single top-level `id`
+    // constant upstream — it's a multi-step exchange; see
+    // DeviceConfig.java's HiChain inner class when porting the
+    // handshake.
+}
+
+/// Commands within the Ephemeris service (0x1F). All three confirmed
+/// directly from `Ephemeris.java`.
+public enum EphemerisCommand: UInt8 {
+    case operatorData = 0x01
+    case parameterConsult = 0x02
+    case fileStatus = 0x03
+}
+
+/// Commands within the FileDownload2C service (0x2C). All seven
+/// confirmed directly from `FileDownloadService2C.java`. This project's
+/// very first live capture (`0x2C`/`0x05`, i.e. `blockResponse`) is
+/// consistent with a file download already in progress rather than one
+/// just starting — `fileDownloadInit` (`0x01`) would be the expected
+/// first command of a fresh download.
+public enum FileDownload2CCommand: UInt8 {
+    case fileDownloadInit = 0x01
+    case fileRequestHash = 0x02
+    case fileInfo = 0x03
+    case requestBlock = 0x04
+    case blockResponse = 0x05
+    case fileDownloadCompleteRequest = 0x06
+    case incomingInitRequest = 0x07
 }
 
 /// Commands within the Notifications service (0x02). **Correction to an

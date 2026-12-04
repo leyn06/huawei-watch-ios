@@ -27,11 +27,10 @@ public enum HuaweiPacketCatalog {
     /// A short, human-readable label for `serviceId`/`commandId`, such
     /// as `"deviceConfig.linkParams"` or `"weather.weatherUnitRequest"`.
     ///
-    /// Returns `nil` when `serviceId` itself isn't in `HuaweiService` —
-    /// e.g. the still-unidentified `0x1F`/`0x2C` services noted in
-    /// Commands.swift. When the service is known but `commandId` isn't
-    /// catalogued for it, returns `"<service>/0xNN"` instead of `nil`,
-    /// since the service name alone is still useful information.
+    /// Returns `nil` when `serviceId` itself isn't in `HuaweiService`.
+    /// When the service is known but `commandId` isn't catalogued for
+    /// it, returns `"<service>/0xNN"` instead of `nil`, since the
+    /// service name alone is still useful information.
     public static func describe(serviceId: UInt8, commandId: UInt8) -> String? {
         guard let service = HuaweiService(rawValue: serviceId) else { return nil }
         let serviceName = describe(service)
@@ -63,6 +62,10 @@ public enum HuaweiPacketCatalog {
             return WorkoutCommand(rawValue: commandId).map(describe)
         case .musicControl:
             return MusicControlCommand(rawValue: commandId).map(describe)
+        case .ephemeris:
+            return EphemerisCommand(rawValue: commandId).map(describe)
+        case .fileDownload2C:
+            return FileDownload2CCommand(rawValue: commandId).map(describe)
         case .disconnectNotificationOrFindPhone, .localeConfig, .accountRelated,
              .fileUpload, .workMode, .watchface, .app, .earphones, .menstrual, .p2p:
             // These services are catalogued by name (Commands.swift) but
@@ -86,4 +89,6 @@ public enum HuaweiPacketCatalog {
     private static func describe(_ command: GpsAndTimeCommand) -> String { String(describing: command) }
     private static func describe(_ command: WorkoutCommand) -> String { String(describing: command) }
     private static func describe(_ command: MusicControlCommand) -> String { String(describing: command) }
+    private static func describe(_ command: EphemerisCommand) -> String { String(describing: command) }
+    private static func describe(_ command: FileDownload2CCommand) -> String { String(describing: command) }
 }
