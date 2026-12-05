@@ -47,6 +47,16 @@ public enum HuaweiService: UInt8 {
     /// transcribed as-is from upstream rather than guessed at, and
     /// needs confirming before relying on it.
     case disconnectNotificationOrFindPhone = 0x0B
+    /// File downloading (watch -> phone): debug files, sleep, GPS, and
+    /// RRI/SQI files. Upstream's own class, `FileDownloadService0A.java`,
+    /// carries the identical doc comment as `FileDownloadService2C`
+    /// (see `fileDownload2C` below): "for 'older' devices/
+    /// implementations" — `DeviceConfig`/`SettingRelated` (`0x31`, see
+    /// `DeviceCapabilityPackets.swift`) is what tells a real client
+    /// which of the two a given device/data-type actually uses; this
+    /// project hasn't confirmed either value live for the Watch Fit 4.
+    /// See `FileDownload0ACommand`.
+    case fileDownload0A = 0x0A
     case localeConfig = 0x0C
     case weather = 0x0F
     case gpsAndTime = 0x18
@@ -117,8 +127,9 @@ public enum DeviceConfigCommand: UInt8 {
     /// sitting right before `timeZoneId` numerically: a bitmap of which
     /// "new sync" variants (tru-sleep/RRI/GPS) this device supports,
     /// which is how the two parallel file-download services
-    /// (`FileDownload2CCommand`'s service `0x2C`, vs. the still-unported
-    /// older `FileDownloadService0A`) are chosen between per data type.
+    /// (`FileDownload2CCommand`'s service `0x2C`, vs. the older
+    /// `FileDownload0ACommand`'s service `0x0A`) are chosen between per
+    /// data type.
     /// Both `FileDownloadService0A.java`'s and `FileDownloadService2C.java`'s
     /// own doc comments point here directly ("Which one is used is
     /// reported by the band in 0x01 0x31"). Confirmed and named here
@@ -175,6 +186,24 @@ public enum FileDownload2CCommand: UInt8 {
     case blockResponse = 0x05
     case fileDownloadCompleteRequest = 0x06
     case incomingInitRequest = 0x07
+}
+
+/// Commands within the older FileDownload0A service (0x0A), confirmed
+/// directly from `FileDownloadService0A.java`. Note the command IDs
+/// are *not* the same shape as `FileDownload2CCommand` despite the
+/// shared naming: `fileDownloadInit`/`fileParameters` here are one
+/// request/response round trip apiece upstream (`FileDownloadInit`'s
+/// `Request` is one of four device-type-specific request classes —
+/// debug/sleep/GPS/RRI — all sharing the same `Response` shape), and
+/// there is no `fileRequestHash` at all on this side. Request/response
+/// shapes ported in `FileDownload0APackets.swift`.
+public enum FileDownload0ACommand: UInt8 {
+    case fileDownloadInit = 0x01
+    case fileParameters = 0x02
+    case fileInfo = 0x03
+    case requestBlock = 0x04
+    case blockResponse = 0x05
+    case fileDownloadCompleteRequest = 0x06
 }
 
 /// Commands within the Notifications service (0x02). **Correction to an

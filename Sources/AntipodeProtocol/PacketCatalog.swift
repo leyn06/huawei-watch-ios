@@ -66,6 +66,8 @@ public enum HuaweiPacketCatalog {
             return EphemerisCommand(rawValue: commandId).map(describe)
         case .fileDownload2C:
             return FileDownload2CCommand(rawValue: commandId).map(describe)
+        case .fileDownload0A:
+            return FileDownload0ACommand(rawValue: commandId).map(describe)
         case .disconnectNotificationOrFindPhone, .localeConfig, .accountRelated,
              .fileUpload, .workMode, .watchface, .app, .earphones, .menstrual, .p2p:
             // These services are catalogued by name (Commands.swift) but
@@ -91,4 +93,5 @@ public enum HuaweiPacketCatalog {
     private static func describe(_ command: MusicControlCommand) -> String { String(describing: command) }
     private static func describe(_ command: EphemerisCommand) -> String { String(describing: command) }
     private static func describe(_ command: FileDownload2CCommand) -> String { String(describing: command) }
+    private static func describe(_ command: FileDownload0ACommand) -> String { String(describing: command) }
 }

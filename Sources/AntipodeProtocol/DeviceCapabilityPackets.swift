@@ -14,13 +14,13 @@
 //     Newer ones might be using service id 0x2c
 //     Which one is used is reported by the band in 0x01 0x31
 //
-// — i.e. `0x2C` (the "newer" service, the only one this project has
-// ported so far) and the still-unported `0x0A` (the "older" one) are
-// two implementations of the same feature, and a real client has to
-// ask the watch which one it speaks before downloading sleep/RRI/GPS
-// files, rather than just always using `0x2C`. Porting `0x0A` itself is
-// a separate job, not done here — this file only ports the capability
-// query that decides between them.
+// — i.e. `0x2C` (the "newer" service) and `0x0A` (the "older" one,
+// see `FileDownload0APackets.swift`) are two implementations of the
+// same feature, and a real client has to ask the watch which one it
+// speaks before downloading sleep/RRI/GPS files, rather than just
+// always using `0x2C`. This file only ports the capability query that
+// decides between them; the two file-download services themselves are
+// ported separately.
 //
 // Ported from:
 //
@@ -74,7 +74,8 @@ public struct SettingRelatedRequest: Equatable {
 public struct SettingRelatedResponse: Equatable {
     /// Bit `0x02` of tag `0x02`. When true, sleep-state/sleep-data
     /// files are downloaded via `FileDownload2CCommand` (service
-    /// `0x2C`) rather than the older, unported `0x0A` service.
+    /// `0x2C`) rather than the older `0x0A` service
+    /// (`FileDownload0APackets.swift`).
     public var truSleepNewSync: Bool
     /// Bit `0x04` of tag `0x02`. Same choice, for RRI files.
     public var rriNewSync: Bool

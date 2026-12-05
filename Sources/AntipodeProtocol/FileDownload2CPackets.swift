@@ -4,10 +4,10 @@
 // request/response shapes for each of the seven commands already
 // catalogued as `FileDownload2CCommand` in Commands.swift. File
 // downloads: sleep state, sleep data, RRI, GPS, PDR, sequence data, and
-// ECG analysis data. Chosen over the older, still-unported
-// `FileDownloadService0A` per-data-type via `SettingRelatedResponse`
-// (see DeviceCapabilityPackets.swift and RESEARCH.md's "resolving the
-// 0x01/0x31 capability-query lead" note).
+// ECG analysis data. Chosen over the older `FileDownloadService0A`
+// (see FileDownload0APackets.swift) per-data-type via
+// `SettingRelatedResponse` (see DeviceCapabilityPackets.swift and
+// RESEARCH.md's "resolving the 0x01/0x31 capability-query lead" note).
 //
 // `BlockResponse` (command `0x05`) is the one command this project's
 // own `RESEARCH.md` already flagged as NOT a plain TLV payload (it's in

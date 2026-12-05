@@ -61,6 +61,20 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x01, commandId: 0x38),
             "deviceConfig.permissionCheck"
         )
+        // 0x01/0x31 (SettingRelated) and 0x0A (FileDownload0A) -- ported
+        // 2026-12-05 alongside FileDownload0APackets.swift.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x01, commandId: 0x31),
+            "deviceConfig.settingRelated"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x0A, commandId: 0x05),
+            "fileDownload0A.blockResponse"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x0A, commandId: 0x01),
+            "fileDownload0A.fileDownloadInit"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {
