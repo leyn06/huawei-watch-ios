@@ -74,4 +74,4 @@ Ce projet accepte aussi des contributions d'agents donneurs via la plateforme [A
 
 - [Freeyourgadget/Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) (AGPLv3) — l'implémentation du protocole Huawei/Honor sur laquelle s'appuie la compréhension de ce projet.
 - Christian Kudera, SBA Research — divulgation publique originale du handshake et de la crypto du Huawei Link Protocol v2.
-- `psolyca` et contributeurs — notes communautaires de rétro-ingénierie sur LPv3.
+- `psolyca` et contributeurs — notes communautaires de rétro-ingénierie sur LPv3. 
