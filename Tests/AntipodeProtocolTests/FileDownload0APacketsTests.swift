@@ -50,8 +50,8 @@ final class FileDownload0APacketsTests: XCTestCase {
 
     func testInitResponseFallsBackToNestedGpsPath() throws {
         let namesTlv = HuaweiTLV().put(0x0D, "gps1.bin;gps2.bin")
-        let inner86 = HuaweiTLV().put(0x0C, object: namesTlv)
-        let tlv = HuaweiTLV().put(0x8B, object: inner86)
+        let inner8B = HuaweiTLV().put(0x8C, object: namesTlv)
+        let tlv = HuaweiTLV().put(0x8B, object: inner8B)
 
         let response = try FileDownload0AInitResponse(tlv: tlv)
         XCTAssertEqual(response.fileNames, ["gps1.bin", "gps2.bin"])
