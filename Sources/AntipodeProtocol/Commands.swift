@@ -165,7 +165,8 @@ public enum EphemerisCommand: UInt8 {
 /// very first live capture (`0x2C`/`0x05`, i.e. `blockResponse`) is
 /// consistent with a file download already in progress rather than one
 /// just starting — `fileDownloadInit` (`0x01`) would be the expected
-/// first command of a fresh download.
+/// first command of a fresh download. The request/response shapes for
+/// all seven are ported in `FileDownload2CPackets.swift`.
 public enum FileDownload2CCommand: UInt8 {
     case fileDownloadInit = 0x01
     case fileRequestHash = 0x02

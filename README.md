@@ -37,6 +37,7 @@ The protocol layer below is transport-agnostic: pure Swift that encodes, decodes
 - **`DeviceCapabilityPackets.swift`** — the `SettingRelated` capability query (`DeviceConfig` command `0x31`): a bitmap of which "new sync" variants (tru-sleep/RRI/GPS) a device supports, which is how the two parallel file-download services (`FileDownload2CCommand`'s service `0x2C` vs. the still-unported older `FileDownloadService0A`) are chosen between.
 - **`PermissionCheckPackets.swift`** — a **watch-initiated** request (`DeviceConfig` command `0x38`) asking the phone whether a given permission is granted, and the phone's reply. Resolves a previously-uncatalogued "`01 38`" exchange seen live more than once; see `RESEARCH.md`.
 - **`ResultCode.swift`** — a generic result/status-code TLV tag (`0x7F`) reused, largely undocumented, across many unrelated services (battery level, time sync, activity type, weather, file transfers, OTA, ...). Exposes the raw code and only the two values some service upstream is actually known to treat as success, rather than guessing at the rest.
+- **`FileDownload2CPackets.swift`** — the actual request/response shapes for all seven `FileDownload2C` (service `0x2C`) commands: sleep/RRI/GPS/PDR/sequence/ECG file downloads. `blockResponse` is the one command this project had already flagged as not plain TLV — it reads a fixed binary layout instead, once past the encrypted-envelope layer.
 
 CI (`.github/workflows/test.yml`) runs the whole suite on `macos-15` (CryptoKit/CommonCrypto require a real Apple platform) on every push to `main`.
 
