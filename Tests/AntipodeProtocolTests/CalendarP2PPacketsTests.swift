@@ -310,7 +310,7 @@ final class CalendarP2PPacketsTests: XCTestCase {
             "dtstart", "event_id", "event_location", "event_uuid", "has_alarm",
             "minutes", "operation", "rrule", "state", "title",
         ]
-        XCTAssertEqual(Set(object?.keys ?? []), expectedKeys)
+        XCTAssertEqual(Set((object ?? [:]).keys), expectedKeys)
     }
 
     func testCalendarSyncEventRoundTripsThroughJson() throws {
@@ -371,10 +371,10 @@ final class CalendarP2PPacketsTests: XCTestCase {
         let chunk = CalendarSyncFileChunk(major: "m", minor: 1, scheduleList: [])
         let bytes = try calendarSyncFileContent(chunks: [chunk], fullSync: true)
 
-        let flag = bytes[0..<4].reduce(0) { ($0 << 8) | UInt32($1) }
+        let flag = bytes[0..<4].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
         XCTAssertEqual(flag, 0)
 
-        let jsonLength = bytes[4..<8].reduce(0) { ($0 << 8) | UInt32($1) }
+        let jsonLength = bytes[4..<8].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
         let jsonBytes = Array(bytes[8...])
         XCTAssertEqual(Int(jsonLength), jsonBytes.count)
 
@@ -384,7 +384,7 @@ final class CalendarP2PPacketsTests: XCTestCase {
 
     func testFileContentIncrementalSyncFlagIsOne() throws {
         let bytes = try calendarSyncFileContent(chunks: [], fullSync: false)
-        let flag = bytes[0..<4].reduce(0) { ($0 << 8) | UInt32($1) }
+        let flag = bytes[0..<4].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
         XCTAssertEqual(flag, 1)
         XCTAssertEqual(bytes.count, 4)
     }
@@ -398,7 +398,7 @@ final class CalendarP2PPacketsTests: XCTestCase {
 
         var offset = 4 // past the sync flag
         for chunk in chunks {
-            let length = Int(bytes[offset..<offset + 4].reduce(0) { ($0 << 8) | UInt32($1) })
+            let length = Int(bytes[offset..<offset + 4].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) })
             offset += 4
             let jsonBytes = Array(bytes[offset..<offset + length])
             let decoded = try JSONDecoder().decode(CalendarSyncFileChunk.self, from: Data(jsonBytes))
