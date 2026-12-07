@@ -82,6 +82,24 @@ final class P2PPacketsTests: XCTestCase {
         XCTAssertEqual(response.respCode, 0xFF)
     }
 
+    func testUnsolicitedAckSwapsSrcAndDstPackages() throws {
+        let tlv = HuaweiTLV()
+            .put(0x01, P2PCommandId.ping.rawValue)
+            .put(0x02, Int16(42))
+            .put(0x03, "com.huawei.watch.home")
+            .put(0x04, "hw.unitedevice.smsquick")
+        let response = try P2PResponse(tlv: tlv)
+
+        let ack = unsolicitedAck(replyingTo: response, code: 0xcd)
+
+        XCTAssertEqual(ack.cmdId, .ack)
+        XCTAssertEqual(ack.sequenceId, 42)
+        XCTAssertEqual(ack.srcPackage, "hw.unitedevice.smsquick", "the incoming packet's dstPackage")
+        XCTAssertEqual(ack.dstPackage, "com.huawei.watch.home", "the incoming packet's srcPackage")
+        XCTAssertEqual(ack.sendCode, 0xcd)
+        XCTAssertNil(ack.sendData)
+    }
+
     func testResponseUnknownCmdIdIsKeptRawWithNilKnownCmdId() throws {
         let tlv = HuaweiTLV()
             .put(0x01, UInt8(0x99))

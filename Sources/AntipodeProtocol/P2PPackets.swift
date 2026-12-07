@@ -132,3 +132,48 @@ public struct P2PResponse: Equatable {
         respCode = tlv.contains(0x08) ? try tlv.asInteger(0x08) : 0
     }
 }
+
+// MARK: - Update (2026-12-07): unsolicited-packet auto-ack
+
+// Found while porting `HuaweiP2PDirection` (`DirectionP2PPackets.swift`),
+// but confirmed in the shared base class, not that sub-service:
+// `HuaweiBaseP2PService.handlePacket` has two paths, not one. If an
+// incoming packet's `sequenceId` matches something *this side* is
+// waiting on (a reply to our own `sendPing`/`sendCommand`/
+// `sendGetVersion`), it's handed to that call's own callback — the
+// `P2PRequest`/`P2PResponse` round trip already modeled above. But if
+// the sequence isn't recognized (the watch initiating unprompted —
+// `cmdId == .ping` or `cmdId == .data`), the base class automatically
+// builds and sends an ack of its own, via `HuaweiP2PManager.sendAck`
+// (confirmed: `cmdId` 3, `srcPackage`/`dstPackage` swapped from the
+// packet being acked, no `sendData`, just the response code). For
+// `cmdId == .data` specifically, `handleData(respData)` is *also*
+// invoked on the sub-service — both the ack and the data handling
+// happen, not one or the other.
+//
+// The response code in that auto-ack is `0xcf` by default for both
+// cmdId cases (`onPingPacket`/`onDataPacket`'s base-class
+// implementations), but either is a per-sub-service override point —
+// confirmed in practice by `HuaweiP2PDirection`, which overrides
+// `onPingPacket` to always return `0xcd` instead (see
+// `DirectionP2PService.pingAckCode`) while leaving `onDataPacket` at
+// the shared default.
+//
+// Not ported here: the `sequenceId` bookkeeping (`waitPackets`, a
+// `ConcurrentHashMap` the live manager owns) that decides *which* of
+// the two paths a given incoming packet takes — that's session state,
+// not wire format. What's portable is the ack's own shape, below.
+
+/// `HuaweiBaseP2PService.handlePacket`'s automatic ack for an
+/// unsolicited incoming ping or data packet, addressed as a reply to
+/// `response` (`srcPackage`/`dstPackage` swapped) with whatever code
+/// the sub-service decided on.
+public func unsolicitedAck(replyingTo response: P2PResponse, code: Int32) -> P2PRequest {
+    P2PRequest(
+        cmdId: .ack,
+        sequenceId: response.sequenceId,
+        srcPackage: response.dstPackage,
+        dstPackage: response.srcPackage,
+        sendCode: code
+    )
+}
