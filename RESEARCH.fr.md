@@ -11,6 +11,50 @@ Tout ce qui a été capturé jusqu'ici (voir les entrées « capture en direct d
 1. **Capturer un vrai échange d'appairage.** Désappairer la montre (réglages Bluetooth iOS → oublier cet appareil, ou désappairer depuis Huawei Health) puis la réappairer de zéro avec LightBlue en écoute sur `0xFE02`/`0xFE06` pendant tout le processus, QR code inclus. Les premières étapes de ce handshake pourraient être envoyées **non chiffrées** (pas d'enveloppe `0x7C`/`0x7D`/`0x7E`) — ça permettrait de vérifier pour la première fois les formes TLV de `PairingPackets.swift` contre de vrais octets, et peut-être d'obtenir de quoi dériver des clés de session pour déchiffrer le reste. Plus engageant (perte de l'appairage actuel), d'où le fait que ce ne soit pas encore fait.
 
    **Première tentative (2026-12-03) : pas concluante, mais le déroulé est clarifié.** Le porteur du projet a désappairé la montre (à la fois depuis les réglages Bluetooth iOS et depuis Huawei Health) puis l'a rajoutée. Confirmé pour la première fois : iOS affiche sa propre fenêtre native « Demande de jumelage Bluetooth » (l'appairage Bluetooth natif de l'OS, une chose séparée du Huawei Link Protocol lui-même) avant que l'écran « Ajouter un appareil » de Huawei Health ne trouve la montre ; l'étape du QR code consiste en la *montre* qui affiche le code et le *téléphone* (son appareil photo) qui le scanne (pas l'inverse). LightBlue est resté connecté tout du long mais n'a rien capté de nouveau pendant la tentative — le seul paquet relayé ensuite était celui déjà connu (`weather`/`weatherUnitRequest`). À retenter en capturant juste après avoir accepté la fenêtre de jumelage au niveau OS, puisque c'est probablement là que le handshake applicatif démarre réellement.
+
+   **Deuxième tentative (2026-12-06) : quatre paquets capturés — enregistrés tels quels, l'analyse est volontairement reportée.** Le porteur du projet a retenté l'appairage et a relayé quatre paquets capturés en direct, en précisant que la tentative a été abandonnée (trop lente) au quatrième. Enregistrés ici exactement tels que transcrits, sans découpage octet par octet pour l'instant — le porteur du projet a demandé que ce soit juste consigné maintenant et repris proprement dans un futur passage plutôt que traité ce soir, donc ce document n'affirme rien sur leur signification au-delà de « capturés, dans cet ordre, pendant une tentative d'appairage » tant que ce travail n'a pas été fait :
+
+   ```
+   5A 00 35 00 01 01 01 01 02 02 02 03 FE 03 02 02 02 04 02 00 00 05 12 00 01 E9 F4 98 04 64 4E 8A 8C 08 A8 C3 D5 D5 39 C1 1D 07 01 04 09 01 00 0D 01 01 0F 01 01 10 01 00 29 87
+   ```
+
+   ```
+   5A 00 84 00 01 33 01 01 04 02 01 01 03 01 00 04 01 00 05 40 43 38 42 31 32 32 42 43 36 46 32 43 35 36 41 30 33 31 41 44 44 38 39 33 39 41 35 39 33 39 44 38 32 42 36 41 35 36 35 30 30 43 35 38 38 44 41 37 44 31 32 35 39 36 33 43 35 46 30 32 37 42 46 45 06 12 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 07 00 08 01 00 09 12 41 34 3A 41 43 3A 30 46 3A 46 41 3A 37 38 3A 44 30 00 0A 04 00 00 00 00 41 8B
+   ```
+
+   ```
+   5A 00 67 00 01 2C 01 50 CD A3 3B 05 56 19 1C EE 80 A4 5D 20 81 05 6E 1A F0 58 C9 B4 0D 09 7F 9B D0 A5 46 9A E9 82 B8 84 DF 03 B5 20 2F 36 8B BC 07 B1 5B 98 98 FA CF A1 01 0F 49 A9 57 8B A1 85 89 78 B0 0F 73 5B D8 4F E9 04 74 AF 26 CB 89 0C 88 4D 48 3F 27 A5 D5 D8 02 10 F5 00 43 E5 81 E8 38 71 17 BB 09 C8 1A 24 90 E6 43 24
+   ```
+
+   ```
+   5A 00 29 00 01 28 01 11 63 6F 6D 2E 68 75 61 77 65 69 2E 68 65 61 6C 74 68 02 01 01 03 08 00 00 00 00 00 00 00 00 04 01 04 05 01 00 24 3C
+   ```
+
+   Selon le porteur du projet, ce quatrième paquet est l'annulation — là où la tentative d'appairage a été abandonnée, ayant pris trop de temps.
+
+   **Même session, suite : cinq de plus, du plus vieux au plus récent, après avoir relancé la tentative.** Le porteur du projet a relancé l'appairage et a relayé cinq paquets de plus, en précisant qu'ils pourraient chevaucher le lot ci-dessus, et a de nouveau demandé que ce soit enregistré sans analyse pour l'instant :
+
+   ```
+   3A 32 2C 22 67 72 6F 75 70 54 79 70 65 22 3A 32 35 36 2C 22 70 65 65 72 44 65 76 69 63 65 49 64 22 3A 22 43 38 42 31 32 32 42 43 36 46 32 43 35 36 41 30 33 31 41 44 44 38 39 33 39 41 35 39 33 39 44 38 32 42 36 41 35 36 35 30 30 43 35 38 38 44 41 37 44 31 32 35 39 36 33 43 35 46 30 32 37 42 46 45 22 2C 22 63 6F 6E 6E 44 65 76 69 63 65 49 64 22 3A 22 43 38 42 31 32 32 42 43 36 46 32 43 35 36 41 30 33 31 41 44 44 38 39 33 39 41 35 39 33 39 44 38 32 42 36 41 35 36 35 30 30 43 35 38 38 44 41 37 44 31 32 35 39 36 33 43 35 46 30 32 37 42 46 45 22 2C 22 61 70 70 49 64 22 3A 22 63 6F 6D 2E 68 75 61 77 65 69 2E 68 65 61 6C 74 68 22 2C 22 72 65 71 75 65 73 74 49 64 22 3A 22 31 32 31 39 30 35 30 32 35 38 22 2C 22 6F 77 6E 65 72 4E 61 6D 65 22 3A 22 22 7D 00 02 01 01 03 08 00 00 00 00 48 A9 3B 12 04 01 00 05 01 00 D2 68
+   ```
+
+   ```
+   5A 02 A1 00 01 28 01 85 08 7B 22 6D 65 73 73 61 67 65 22 3A 33 32 37 37 31 2C 22 70 61 79 6C 6F 61 64 22 3A 7B 22 65 6E 63 41 75 74 68 54 6F 6B 65 6E 22 3A 22 37 34 41 34 37 31 38 31 43 44 41 34 35 32 43 36 37 34 43 46 37 45 41 38 31 42 45 30 45 37 37 39 46 43 43 43 31 37 30 31 46 44 37 34 42 36 42 33 43 39 35 42 31 35 30 41 36 42 31 38 42 39 38 45 41 38 41 43 44 42 30 33 31 31 39 37 30 35 32 45 36 46 34 30 46 45 45 33 37 42 42 30 31 38 30 32 22 2C 22 6E 6F 6E 63 65 22 3A 22 46 33 39 38 33 35 36 44 31 37 44 37 38 38 44 34 46 36 37 31 33 31 36 33 22 2C 22 76 65 72 73 69 6F 6E 22 3A 7B 22 6D 69 6E 56 65 72 73 69 6F 6E 22 3A 22 31 2E 30 2E 30 22 2C 22 63 75 72 72 65 6E 74 56 65 72 73 69 6F 6E 22 3A 22 32 2E 30 2E 31 36 22 7D 7D 2C 22 67 72 6F 75 70 41 6E 64 4D 6F 64 75 6C 65 56 65 72 73 69 6F 6E 22 3A 22 32 2E 30 2E 31 22 2C 22 67 72 6F 75 70 49 64 22 3A 22 41 39 41 31 45 44 31 30 31 30 44 36 38 36 44 46 37 39 44 39 39 34 46 39 38 39 39 46 45 32 41 30 45 38 37 31 32 34 43 39 46 42 35 30 44 34 43 39 30 34 35 44 33 39 37 35 43 43 33 33 34 34 38 37 22 2C 22 67 72 6F 75 70 4E 61 6D 65 22 3A 22 68 65 61 6C 74 68 5F 67 72 6F 75 70 5F 6E 61 6D 65 5F 32 30 32 31 31 31 32 32 22 2C 22 67 72 6F 75 70 4F 70 22 3A 32 2C 22 67 72 6F 75 70 54 79 70 65 22 3A 32 35 36 2C 22 70 65 65 72 44 65 76 69 63 65 49 64 22 3A 22 43 38 42 31 32 32 42 43 36 46 32 43 35 36 41 30 33 31 41 44 44 38 39 33 39 41 35 39 33 39 44 38 32 42 36 41 35 36 35 30 30 43 35 38 38 44 41 37 44 31 32 35 39 36 33 43 35 46 30 32 37 42 46 45 22 2C 22 63 6F 6E 6E 44 65 76
+   ```
+
+   ```
+   69 63 65 49 64 22 3A 22 43 38 42 31 32 32 42 43 36 46 32 43 35 36 41 30 33 31 41 44 44 38 39 33 39 41 35 39 33 39 44 38 32 42 36 41 35 36 35 30 30 43 35 38 38 44 41 37 44 31 32 35 39 36 33 43 35 46 30 32 37 42 46 45 22 2C 22 61 70 70 49 64 22 3A 22 63 6F 6D 2E 68 75 61 77 65 69 2E 68 65 61 6C 74 68 22 2C 22 72 65 71 75 65 73 74 49 64 22 3A 22 31 32 31 39 30 35 30 32 35 38 22 2C 22 6F 77 6E 65 72 4E 61 6D 65 22 3A 22 22 7D 00 02 01 01 03 08 00 00 00 00 48 A9 3B 12 04 01 00 05 01 00 4B 15
+   ```
+
+   ```
+   5A 00 29 00 01 28 01 11 63 6F 6D 2E 68 75 61 77 65 69 2E 68 65 61 6C 74 68 02 01 01 03 08 00 00 00 00 48 A9 3B 12 04 01 01 05 01 00 BD 51
+   ```
+
+   ```
+   5A 00 29 00 01 28 01 11 63 6F 6D 2E 68 75 61 77 65 69 2E 68 65 61 6C 74 68 02 01 01 03 08 00 00 00 00 48 A9 3B 12 04 01 03 05 01 01 40 18
+   ```
+
+   Note de transcription (pas de l'analyse — juste une description de la forme brute, pour qu'un futur passage ne se méprenne pas) : le 1er et le 3ème de ces cinq paquets ne commencent pas par l'octet magique `0x5A` habituel que partagent tous les autres paquets de ce document ; ils se lisent comme des fragments en plein milieu d'une valeur (le 1er se termine au milieu de ce qui ressemble au contenu que le 2ème commence, et le 3ème reprend au milieu d'une valeur). La longueur déclarée du 2ème paquet (`0x02A1` = 673) ne correspond pas non plus à sa longueur capturée. Explication la plus probable, pas encore confirmée : LightBlue (ou le copier-coller du porteur du projet) a découpé un gros paquet en plusieurs morceaux capturés séparément. Laissés exactement tels quels plutôt que réassemblés, puisque les réassembler serait déjà l'étape d'analyse qui est reportée.
 2. **Corréler une action précise avec un paquet.** Déclencher quelque chose de concret (une notif d'appel/SMS entrant, ou ce à quoi ressemble « envoyer un message à la montre » dans Huawei Health) pendant une capture, et noter quel paquet apparaît juste après. C'est comme ça que la commande `Notifications`/`0x0C`, toujours non cataloguée, serait identifiée (les *services* `0x1F`/`0x2C` que cette ligne mentionnait ici sont résolus maintenant — voir la note « deux mystères de longue date résolus » de la question ouverte #1). Moins d'effort, sans risque, mais ça ne confirme que *quel* message fait quoi, pas sa structure en octets (toujours chiffré).
 
 ## Demandes Antipode
