@@ -199,6 +199,22 @@ public final class HuaweiTLV {
         return put(tag, withUnsafeBytes(of: &be) { Array($0) })
     }
 
+    /// `HuaweiTLV.put(int, Double)` upstream — confirmed, via direct
+    /// reading of the Java source, to be the *odd one out* among this
+    /// class's own `put` overloads: it explicitly forces little-endian
+    /// byte order (`ByteBuffer.allocate(8).order(ByteOrder
+    /// .LITTLE_ENDIAN).putDouble(value)`), while every integer-typed
+    /// `put` overload above relies on `ByteBuffer`'s big-endian default
+    /// instead. `HuaweiTLV.java` has no corresponding `getDouble` at
+    /// all, so this has no in-class counterpart to be consistent (or
+    /// inconsistent) with — first used by `GpsAndTimeRequest.swift`'s
+    /// `GpsDataSample` (lat/lon/bearing/accuracy).
+    @discardableResult
+    public func put(_ tag: UInt8, _ value: Double) -> HuaweiTLV {
+        var le = value.bitPattern.littleEndian
+        return put(tag, withUnsafeBytes(of: &le) { Array($0) })
+    }
+
     @discardableResult
     public func put(_ tag: UInt8, _ value: Int64) -> HuaweiTLV {
         var be = value.bigEndian

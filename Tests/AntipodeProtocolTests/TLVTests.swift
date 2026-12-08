@@ -72,4 +72,29 @@ final class TLVTests: XCTestCase {
         XCTAssertEqual(removed, [2])
         XCTAssertEqual(try? tlv.byte(0x01), 1)
     }
+
+    // MARK: - put(_:Double)
+    // Added alongside GpsAndTimePackets.swift (GpsDataSample is the
+    // first thing in this project to write a floating-point TLV
+    // field). Expected bytes cross-checked against Python's
+    // `struct.pack("<d", ...)`, independent of this implementation —
+    // see GpsAndTimePackets.swift's header comment for the confirmed
+    // little-endian/big-endian asymmetry this uncovered.
+
+    func testPutDoubleIsLittleEndian() throws {
+        // struct.pack("<d", 1.5).hex() == "000000000000f83f"
+        let tlv = HuaweiTLV().put(0x01, 1.5)
+        XCTAssertEqual(try tlv.bytes(0x01), [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x3f])
+    }
+
+    func testPutDoubleNegativeValue() throws {
+        // struct.pack("<d", -2.25).hex() == "00000000000002c0"
+        let tlv = HuaweiTLV().put(0x01, -2.25)
+        XCTAssertEqual(try tlv.bytes(0x01), [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xc0])
+    }
+
+    func testPutDoubleZeroValue() throws {
+        let tlv = HuaweiTLV().put(0x01, 0.0)
+        XCTAssertEqual(try tlv.bytes(0x01), [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+    }
 }
