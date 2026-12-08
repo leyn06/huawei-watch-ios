@@ -75,6 +75,17 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x0A, commandId: 0x01),
             "fileDownload0A.fileDownloadInit"
         )
+        // Alarms (0x08) -- AlarmsCommand previously only listed
+        // eventAlarmsRequest; corrected 2026-12-08 alongside
+        // AlarmsPackets.swift, see that enum's doc comment.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x08, commandId: 0x02),
+            "alarms.smartAlarmRequest"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x08, commandId: 0x04),
+            "alarms.smartAlarmListRequest"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {

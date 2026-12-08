@@ -283,11 +283,21 @@ public enum FitnessHistoryDataType: UInt8 {
 }
 
 /// Commands within the Alarms service (0x08).
+///
+/// Correction (2026-12-08): this previously only listed
+/// `eventAlarmsRequest`, with a comment claiming the other
+/// request/response pairs "don't carry their own distinct id constants
+/// upstream" — wrong; a full read of `Alarms.java` (for the
+/// AlarmsPackets.swift port) shows all four do: `SmartAlarmRequest.id`,
+/// `EventAlarmsList.id`, and `SmartAlarmList.id` are declared right
+/// alongside `EventAlarmsRequest.id`. Corrected in place rather than
+/// silently, per this project's own rule about fixing wrong prior
+/// claims.
 public enum AlarmsCommand: UInt8 {
     case eventAlarmsRequest = 0x01
-    // EventAlarmsList / SmartAlarmList request-response pairs don't
-    // carry their own distinct id constants upstream (beyond the
-    // service id); see Alarms.java directly when implementing.
+    case smartAlarmRequest = 0x02
+    case eventAlarmsListRequest = 0x03
+    case smartAlarmListRequest = 0x04
 }
 
 /// Commands within the Weather service (0x0F).
