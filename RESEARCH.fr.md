@@ -300,6 +300,14 @@ Réutilise `ContactsFileSourceContact` (déjà défini dans `ContactsP2PPackets.
 
 Aucun fichier de test JUnit d'origine n'existe non plus pour `Contacts.java`, donc les vecteurs de test de ce portage ont été calculés indépendamment avec le même petit encodeur TLV Python utilisé pour `GpsAndTimePackets.swift` — voir `ContactsPacketsTests.swift`.
 
+### 14. AccountRelated : un quatrième service de haut niveau non-P2P, avec une asymétrie confirmée sur la valeur « vide » entre deux de ses requêtes
+
+`AccountRelated.java` (service `0x1A`) est maintenant porté dans `Sources/AntipodeProtocol/AccountRelatedPackets.swift` : envoi du compte apparié à la montre (`SendAccountToDevice`), une variante « étendue » avec un indicateur optionnel d'optimisation d'appairage (`SendExtendedAccountToDevice`), et l'envoi du code pays de l'appareil (`SendCountryCodeToDevice`). Comme les autres services non-P2P portés jusqu'ici, il est construit dans le style de payload nu, sans type de réponse porté : les trois classes `Response` d'origine sont des sous-classes `HuaweiPacket` vides, sans aucune surcharge de `parseTlv()` — il n'y a donc vraiment rien à analyser ; l'appelant n'a besoin que de l'acquittement générique au niveau transport.
+
+Une asymétrie confirmée depuis le source et transcrite précisément plutôt que lissée : le cas « compte vide » de `SendAccountToDevice` écrit un tag `0x01` nu, sans valeur (`tlv.put(0x01)`), tandis que le cas « compte vide » de `SendExtendedAccountToDevice` écrit à la place un octet zéro explicite sous le même tag (`tlv.put(0x01, (byte) 0x00)`) — deux représentations différentes de « pas de compte » sur le fil au sein du même service, non unifiées ici en une seule représentation partagée. Également confirmé : le tag `0x03` de `SendExtendedAccountToDevice` (l'indicateur d'optimisation d'appairage) n'est émis que lorsque l'indicateur vaut `true` — à `false`, le tag est omis entièrement plutôt qu'envoyé comme une valeur zéro/fausse explicite, ce qui correspond au motif désormais familier dans ce projet « l'absence signifie faux/absent, pas une valeur falsy » déjà vu dans plusieurs autres services.
+
+Aucun fichier de test JUnit d'origine n'existe non plus pour `AccountRelated.java` ; les vecteurs de test ont été calculés indépendamment avec le même petit encodeur TLV Python que pour les deux portages non-P2P précédents — voir `AccountRelatedPacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

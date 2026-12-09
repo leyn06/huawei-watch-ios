@@ -300,6 +300,14 @@ Reuses `ContactsFileSourceContact` (already defined in `ContactsP2PPackets.swift
 
 No upstream JUnit test file exists for `Contacts.java` either, so this port's test vectors were computed independently with the same small Python TLV encoder used for `GpsAndTimePackets.swift` — see `ContactsPacketsTests.swift`.
 
+### 14. AccountRelated: a fourth non-P2P top-level service, with a confirmed empty-value asymmetry across two of its requests
+
+`AccountRelated.java` (service `0x1A`) is now ported in `Sources/AntipodeProtocol/AccountRelatedPackets.swift`: pushing the paired account to the watch (`SendAccountToDevice`), an "extended" variant with an optional pairing-optimization flag (`SendExtendedAccountToDevice`), and sending the device's country code (`SendCountryCodeToDevice`). Like the other non-P2P services ported so far, it's built in the plain-payload-building style, with no response types ported: all three upstream `Response` classes are empty `HuaweiPacket` subclasses with no `parseTlv()` override at all, so there's genuinely nothing to parse — the caller only needs the generic transport-level ack.
+
+One asymmetry confirmed from source and transcribed precisely rather than smoothed over: `SendAccountToDevice`'s own "empty account" case writes a bare, value-less tag `0x01` (`tlv.put(0x01)`), while `SendExtendedAccountToDevice`'s "empty account" case instead writes an explicit zero byte under the same tag (`tlv.put(0x01, (byte) 0x00)`) — two different on-the-wire representations of "no account" within the same service, not unified into one shared representation here. Also confirmed: `SendExtendedAccountToDevice`'s tag `0x03` (the pairing-optimization flag) is only emitted at all when the flag is `true` — when `false`, the tag is omitted entirely rather than sent as an explicit zero/false value, matching the project's now-familiar "omit means false/absent, not falsey" pattern already seen in several other services.
+
+No upstream JUnit test file exists for `AccountRelated.java` either; test vectors were computed independently with the same small Python TLV encoder as the two prior non-P2P ports — see `AccountRelatedPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

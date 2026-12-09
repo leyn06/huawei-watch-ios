@@ -343,3 +343,10 @@ public enum MusicControlCommand: UInt8 {
     case musicOperation = 0x08
     case extendedMusicInfoParams = 0x0D
 }
+
+/// Commands within the AccountRelated service (0x1A).
+public enum AccountRelatedCommand: UInt8 {
+    case sendAccountToDevice = 0x01
+    case sendExtendedAccountToDevice = 0x05
+    case sendCountryCodeToDevice = 0x0A
+}
