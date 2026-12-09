@@ -283,6 +283,23 @@ Deux points plus mineurs transcrits tels quels : le `GpsDataContainer` de `GpsDa
 
 Aucun fichier de test JUnit d'origine n'existe pour `GpsAndTime.java` (contrairement au `TestAlarms.java` de `Alarms.java`), donc les vecteurs de test de ce portage ont plutôt été calculés indépendamment avec un petit encodeur TLV Python (utilisant `struct.pack("<d", ...)` pour les doubles) plutôt que construits avec les mêmes appels `HuaweiTLV.put(...)` testés — voir `GpsAndTimePacketsTests.swift`.
 
+### 13. Contacts (haut niveau, service 0x03) : un mécanisme distinct de la synchro de contacts P2P, confirmé depuis le source, maintenant porté
+
+`Contacts.java` (service `0x03`) est maintenant porté dans `Sources/AntipodeProtocol/ContactsPackets.swift` : `ContactsSet` écrase tout le tableau de slots de contacts à taille fixe de la montre en une seule requête, et `ContactsCount` demande à la montre combien de slots elle possède. Comme `Alarms.java`/`GpsAndTime.java`, il est envoyé directement via le framing ordinaire plutôt que l'enveloppe P2P, dans le même style de construction de payload nu.
+
+C'est un **mécanisme confirmé et véritablement distinct** de la synchro de contacts P2P existante de ce projet (`ContactsP2PPackets.swift`, porté depuis `HuaweiP2PContactsService.java`) — pas un doublon ni une ébauche antérieure de la même chose. Le service P2P négocie un *envoi de fichier* de la liste de contacts complète (`ContactsFileUpload`/`contacts.json`, via le propre sous-protocole de transfert de fichiers de l'enveloppe P2P). Ce service de haut niveau envoie à la place un tableau de slots de contacts directement en TLV nu — aucun transfert de fichier. Rien dans l'un ou l'autre fichier source ne relie les deux, ne référence l'autre, ou ne dit quelle génération/firmware de montre utilise lequel ; cette relation (si elle existe) n'est sourcée depuis aucun des deux fichiers, donc elle est laissée non formulée ici plutôt que devinée.
+
+Quelques détails transcrits tels quels :
+
+- `ContactsSet.Request` émet toujours exactement `maxCount` slots (issu d'une précédente `ContactsCount.Response`), pas seulement autant qu'il y a de contacts — chaque slot au-delà de la vraie liste de contacts est un placeholder ne portant que son index en base 1 (tag `0x03`) et rien d'autre, reflétant la même forme de « placeholder minimal pour un slot inutilisé/désactivé » déjà vue dans le cas de liste vide de `EventAlarmsRequest` de `Alarms.java`.
+- Le numéro de téléphone de chaque vrai contact est enveloppé sur deux niveaux de tags (`0x85` → `0x86` → `{0x07: "Mobile", 0x08: numéro}`) avec le libellé de type codé en dur à la chaîne littérale `"Mobile"` — l'interface du modèle `Contact` d'origine n'expose qu'un seul numéro de téléphone sans type propre, donc il n'y a pas de vrai type par numéro à transporter ; c'est juste la façon dont l'amont présente son unique numéro à la montre.
+- Le TLV de `ContactsCount.Request` est deux entrées tag-seul, sans valeur (`0x01`, `0x02`) à la suite — l'amont ne donne ni nom ni explication pour l'un ou l'autre tag, donc aucun sens ne leur est inventé dans ce portage non plus ; ils sont transcrits exactement tels qu'envoyés.
+- `ContactsSet.Response.isOk` lit le code de résultat générique (tag `0x7F`) sans garde, suivant la même convention « lève une erreur sur un tag manquant plutôt que de retomber sur une valeur par défaut » déjà adoptée pour `GpsDataResponse`/`FileDownload0ARequestBlockResponse`.
+
+Réutilise `ContactsFileSourceContact` (déjà défini dans `ContactsP2PPackets.swift`) comme forme de contact fournie par l'appelant pour `ContactsSetRequest.payload(contacts:maxCount:)`, plutôt que d'introduire une seconde structure quasi identique — elle reflète déjà exactement les deux accesseurs de l'interface `Contact` (`getName()`/`getNumber()`) que lit la requête de ce service ; le champ `contactId` de la structure est simplement inutilisé ici.
+
+Aucun fichier de test JUnit d'origine n'existe non plus pour `Contacts.java`, donc les vecteurs de test de ce portage ont été calculés indépendamment avec le même petit encodeur TLV Python utilisé pour `GpsAndTimePackets.swift` — voir `ContactsPacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

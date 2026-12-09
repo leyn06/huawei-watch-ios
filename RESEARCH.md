@@ -283,6 +283,23 @@ Two smaller things transcribed as found: `GpsData.Request`'s `GpsDataContainer` 
 
 No upstream JUnit test file exists for `GpsAndTime.java` (unlike `Alarms.java`'s `TestAlarms.java`), so this port's test vectors were instead computed independently with a small Python TLV encoder (using `struct.pack("<d", ...)` for the doubles) rather than built from the same `HuaweiTLV.put(...)` calls under test — see `GpsAndTimePacketsTests.swift`.
 
+### 13. Contacts (top-level, service 0x03): a distinct mechanism from the P2P contacts sync, confirmed from source, now ported
+
+`Contacts.java` (service `0x03`) is now ported in `Sources/AntipodeProtocol/ContactsPackets.swift`: `ContactsSet` overwrites the watch's whole fixed-size contact-slot array in one request, and `ContactsCount` asks the watch how many slots it has. Like `Alarms.java`/`GpsAndTime.java`, it's sent directly over the ordinary framing rather than the P2P envelope, in the same plain-payload-building style.
+
+This is a **confirmed, genuinely distinct mechanism** from this project's existing P2P contacts sync (`ContactsP2PPackets.swift`, ported from `HuaweiP2PContactsService.java`) — not a duplicate or an earlier draft of the same thing. The P2P service negotiates a *file upload* of the full contacts list (`ContactsFileUpload`/`contacts.json`, over the P2P envelope's own file-transfer sub-protocol). This top-level service instead sends a fixed-size array of contact slots directly as plain TLV — no file transfer at all. Nothing in either source file ties the two together, references the other, or says which watch firmware/generation uses which; that relationship (if one exists) isn't sourced from either file, so it's left unstated here rather than guessed at.
+
+A few details transcribed as found:
+
+- `ContactsSet.Request` always emits exactly `maxCount` slots (from a prior `ContactsCount.Response`), not just as many as there are contacts — every slot past the real contact list is a placeholder carrying only its 1-based index (tag `0x03`) and nothing else, mirroring the same "minimal placeholder for an unused/disabled slot" shape already seen in `Alarms.java`'s `EventAlarmsRequest` empty-list case.
+- Each real contact's phone number is wrapped two tags deep (`0x85` → `0x86` → `{0x07: "Mobile", 0x08: number}`) with the type label hardcoded to the literal string `"Mobile"` — upstream's own `Contact` model interface only exposes a single phone number with no type of its own, so there's no real per-number type to carry through; this is just how upstream presents its one number to the watch.
+- `ContactsCount.Request`'s TLV is two tag-only, value-less entries (`0x01`, `0x02`) back to back — upstream gives no name or explanation for either tag, so no meaning is invented for them in this port either; they're transcribed exactly as sent.
+- `ContactsSet.Response.isOk` reads the generic result code (tag `0x7F`) unguarded, matching the same "throws on a missing tag rather than defaulting" convention already followed for `GpsDataResponse`/`FileDownload0ARequestBlockResponse`.
+
+Reuses `ContactsFileSourceContact` (already defined in `ContactsP2PPackets.swift`) as the caller-supplied contact shape for `ContactsSetRequest.payload(contacts:maxCount:)`, rather than introducing a second, near-identical struct — it already mirrors exactly the two `Contact` interface accessors (`getName()`/`getNumber()`) this service's request reads; the struct's own `contactId` field is simply unused here.
+
+No upstream JUnit test file exists for `Contacts.java` either, so this port's test vectors were computed independently with the same small Python TLV encoder used for `GpsAndTimePackets.swift` — see `ContactsPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**
