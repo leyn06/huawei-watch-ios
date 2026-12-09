@@ -316,6 +316,18 @@ Deux points plus mineurs transcrits tels quels : le TLV de `CameraRemoteStatus.R
 
 Aucun fichier de test JUnit d'origine n'existe pour `CameraRemote.java` ; les vecteurs de test ont été calculés indépendamment de la même façon que pour les autres portages non-P2P — voir `CameraRemotePacketsTests.swift`.
 
+### 16. App : les réponses en forme de liste renvoient vide/par défaut, pas une erreur, quand leur conteneur externe est absent
+
+`App.java` (service `0x2A`, déjà présent dans `HuaweiService` avant ce portage) est maintenant porté dans `Sources/AntipodeProtocol/AppPackets.swift` : suppression d'une application installée (`AppDelete`), liste des applications installées (`AppNames`), et lecture des propres paramètres matériels/OS de la montre (`AppInfoParams`) — forme d'écran, résolution (`width`/`height`), niveau d'API, version d'OS, et infos de build.
+
+Le motif confirmé à signaler ici, déjà vu sous une forme plus petite ailleurs mais particulièrement visible dans ce service : `AppNames.Response` et `AppInfoParams.Response` protègent toutes deux *l'intégralité* de leur lecture par une seule vérification `contains(0x81)` en amont, plutôt que de protéger chaque champ individuellement. Quand ce tag externe est absent, `AppNames` renvoie une liste vide et `AppInfoParams` renvoie `AppDeviceParams()` avec chaque champ à sa valeur par défaut zéro/vide côté Java — silencieusement, pas comme une erreur. Ce n'est qu'une fois `0x81` confirmé présent que le comportement par champ se diversifie davantage : chaque champ d'`InstalledAppInfo` (`AppNames`) est lu sans garde (lève une exception si un champ est absent), tandis que dans l'objet de paramètres imbriqué d'`AppInfoParams`, `type`/`osApiLevel`/`osVersion` sont sans garde mais `screenShape`/`width`/`height`/`buildLevel`/`buildType` sont chacun individuellement protégés par `contains()` avec la valeur par défaut du champ Java comme repli — un seul service mélangeant les trois conventions de garde déjà établies dans ce projet, dans un même fichier.
+
+Un petit vrai trou dans la numérotation de tags d'origine, transcrit tel quel plutôt que silencieusement comblé : les tags d'`InstalledAppInfo` vont de `0x03` à `0x07`, puis sautent à `0x09`, puis à `0x0D` — `0x08` n'est jamais lu ni écrit nulle part dans cette classe.
+
+En câblant la nouvelle énumération `AppCommand` d'`App` dans le switch de correspondance de `PacketCatalog.swift`, un petit trou préexistant a été remarqué et corrigé : `AccountRelatedCommand` (ajoutée à `Commands.swift` en même temps qu'`AccountRelatedPackets.swift`, section 14 ci-dessus) n'avait jamais été ajoutée à ce switch, donc `HuaweiPacketCatalog.describe` retombait encore sur la forme générique `"accountRelated/0xNN"` pour un service qui, en réalité, avait déjà une énumération de commandes nommée. `AccountRelatedCommand` et la nouvelle `AppCommand` sont maintenant toutes deux câblées ; voir `PacketCatalogTests.swift`.
+
+Aucun fichier de test JUnit d'origine n'existe pour `App.java` ; les vecteurs de test ont été calculés indépendamment de la même façon que pour les autres portages non-P2P — voir `AppPacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

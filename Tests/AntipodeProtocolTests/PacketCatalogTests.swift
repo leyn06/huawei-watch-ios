@@ -86,6 +86,19 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x08, commandId: 0x04),
             "alarms.smartAlarmListRequest"
         )
+        // AccountRelated (0x1A) and App (0x2A) -- wired into this
+        // catalog's switch 2026-12-09 alongside AppPackets.swift; both
+        // services already had a Commands.swift enum (AccountRelated's
+        // since 2026-12-08) but were still falling through to the
+        // "no per-command enum yet" case here, a gap fixed in passing.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1A, commandId: 0x0A),
+            "accountRelated.sendCountryCodeToDevice"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x2A, commandId: 0x03),
+            "app.appNames"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {

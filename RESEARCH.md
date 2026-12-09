@@ -316,6 +316,18 @@ Two smaller things transcribed as found: `CameraRemoteStatus.Request`'s TLV alwa
 
 No upstream JUnit test file exists for `CameraRemote.java`; test vectors were computed independently the same way as the other non-P2P ports — see `CameraRemotePacketsTests.swift`.
 
+### 16. App: list-shaped responses return empty/default, not an error, when their outer container is absent
+
+`App.java` (service `0x2A`, already present in `HuaweiService` before this port) is now ported in `Sources/AntipodeProtocol/AppPackets.swift`: deleting an installed app (`AppDelete`), listing installed apps (`AppNames`), and reading the watch's own device/OS parameters (`AppInfoParams`) — screen shape, resolution (`width`/`height`), API level, OS version, and build info.
+
+The confirmed pattern worth flagging here, already seen in smaller form elsewhere but especially visible in this service: both `AppNames.Response` and `AppInfoParams.Response` guard their *entire* read with a single `contains(0x81)` check upstream, rather than guarding each field individually. When that outer tag is missing, `AppNames` returns an empty list and `AppInfoParams` returns `AppDeviceParams()` with every field at its Java-side zero/empty default — silently, not as an error. Only once `0x81` is confirmed present does the per-field behavior split further: every `InstalledAppInfo` field (`AppNames`) is read unguarded (throws on a missing field), while within `AppInfoParams`'s nested params object, `type`/`osApiLevel`/`osVersion` are unguarded but `screenShape`/`width`/`height`/`buildLevel`/`buildType` are each individually `contains()`-guarded with the Java field's own default as fallback — a single service mixing all three of this project's established guard conventions in one file.
+
+One small, genuine gap in upstream's own tag numbering, transcribed as found rather than silently closed: `InstalledAppInfo`'s tags run `0x03`..`0x07`, then jump to `0x09`, then `0x0D` — `0x08` is never read or written anywhere in this class.
+
+While wiring `App`'s new `AppCommand` enum into `PacketCatalog.swift`'s lookup switch, noticed and fixed a small pre-existing gap: `AccountRelatedCommand` (added to `Commands.swift` alongside `AccountRelatedPackets.swift`, section 14 above) had never been added to that switch, so `HuaweiPacketCatalog.describe` was still falling through to the generic `"accountRelated/0xNN"` shape for a service that, in fact, already had a named command enum. Both `AccountRelatedCommand` and the new `AppCommand` are now wired in; see `PacketCatalogTests.swift`.
+
+No upstream JUnit test file exists for `App.java`; test vectors were computed independently the same way as the other non-P2P ports — see `AppPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

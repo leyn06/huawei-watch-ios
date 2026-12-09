@@ -358,3 +358,11 @@ public enum AccountRelatedCommand: UInt8 {
     case sendExtendedAccountToDevice = 0x05
     case sendCountryCodeToDevice = 0x0A
 }
+
+/// Commands within the App service (0x2A). Confirmed directly from
+/// `App.java`.
+public enum AppCommand: UInt8 {
+    case appDelete = 0x01
+    case appNames = 0x03
+    case appInfoParams = 0x06
+}
