@@ -308,6 +308,14 @@ Une asymétrie confirmée depuis le source et transcrite précisément plutôt q
 
 Aucun fichier de test JUnit d'origine n'existe non plus pour `AccountRelated.java` ; les vecteurs de test ont été calculés indépendamment avec le même petit encodeur TLV Python que pour les deux portages non-P2P précédents — voir `AccountRelatedPacketsTests.swift`.
 
+### 15. CameraRemote : confirmé comme partageant l'id de service de DeviceConfig, pas un service distinct du tout
+
+`CameraRemote.java` est maintenant porté dans `Sources/AntipodeProtocol/CameraRemotePackets.swift` : `CameraRemoteSetup` (activer/démarrer/arrêter l'UI de télécommande caméra) et `CameraRemoteStatus` (une requête de statut toujours-ack, plus les événements ouverture-caméra/prise-de-vue/fermeture-caméra déclenchés par la montre qu'elle rapporte en retour). À signaler clairement, car facile à mal lire : `CameraRemote.java` déclare sa propre constante `id = 0x01` de haut niveau — numériquement identique à `DeviceConfig.id` (`HuaweiService.deviceConfig`), confirmé directement depuis les deux fichiers source, pas une coïncidence introduite par ce catalogue. Ce n'est pas un service de haut niveau séparé ; `CameraRemote.java` est simplement un fichier source d'origine distinct dont les deux commandes (`0x29`/`0x2A`) se trouvent partager l'espace de nommage de service de `DeviceConfig`. En conséquence, ce portage réutilise directement `HuaweiService.deviceConfig.rawValue` (plutôt que de déclarer une nouvelle constante d'id de service faussement indépendante), et les deux ids de commande ont été ajoutés à l'énumération `DeviceConfigCommand` existante dans `Commands.swift` plutôt qu'à une nouvelle.
+
+Deux points plus mineurs transcrits tels quels : le TLV de `CameraRemoteStatus.Request` envoie toujours le code de succès générique (tag `0x7F`) — commentaire d'origine : « All responses are async, and must be ACK-ed » (toutes les réponses sont asynchrones et doivent être acquittées) — le même motif déjà vu dans le `GpsStatusRequest` de `GpsAndTimePackets.swift` ; et le `switch` de `CameraRemoteStatus.Response.parseTlv()` sur l'octet d'événement n'a aucune branche `default` du tout, donc un octet hors de `1...3` laisse silencieusement le champ non défini plutôt que de lever une quelconque erreur — porté ici comme `nil` plutôt que de lever une erreur, pour refléter exactement ce passage silencieux plutôt que d'être plus strict que l'amont.
+
+Aucun fichier de test JUnit d'origine n'existe pour `CameraRemote.java` ; les vecteurs de test ont été calculés indépendamment de la même façon que pour les autres portages non-P2P — voir `CameraRemotePacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

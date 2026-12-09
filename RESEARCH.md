@@ -308,6 +308,14 @@ One asymmetry confirmed from source and transcribed precisely rather than smooth
 
 No upstream JUnit test file exists for `AccountRelated.java` either; test vectors were computed independently with the same small Python TLV encoder as the two prior non-P2P ports — see `AccountRelatedPacketsTests.swift`.
 
+### 15. CameraRemote: confirmed to share DeviceConfig's service id, not a separate service at all
+
+`CameraRemote.java` is now ported in `Sources/AntipodeProtocol/CameraRemotePackets.swift`: `CameraRemoteSetup` (enable/start/stop the camera-remote UI) and `CameraRemoteStatus` (an always-ack status request, plus the watch-initiated open-camera/take-picture/close-camera events it reports back). Worth flagging clearly, since it's easy to misread: `CameraRemote.java` declares its own top-level `id = 0x01` — numerically identical to `DeviceConfig.id` (`HuaweiService.deviceConfig`), confirmed directly from both source files, not a coincidence introduced by this catalogue. This isn't a separate top-level service; `CameraRemote.java` is simply a distinct upstream source file whose two commands (`0x29`/`0x2A`) happen to share `DeviceConfig`'s service namespace. Accordingly, this port reuses `HuaweiService.deviceConfig.rawValue` directly (rather than declaring a new, misleadingly-independent service-id constant) and the two command ids were added to the existing `DeviceConfigCommand` enum in `Commands.swift` rather than a new one.
+
+Two smaller things transcribed as found: `CameraRemoteStatus.Request`'s TLV always sends the generic success code (tag `0x7F`) — upstream's own comment: "All responses are async, and must be ACK-ed" — the same pattern already seen in `GpsAndTimePackets.swift`'s `GpsStatusRequest`; and `CameraRemoteStatus.Response.parseTlv()`'s `switch` on the event byte has no `default` branch at all, so a byte outside `1...3` silently leaves the field unset rather than raising any error — ported as `nil` rather than throwing, to mirror that silent fall-through exactly rather than being stricter than upstream.
+
+No upstream JUnit test file exists for `CameraRemote.java`; test vectors were computed independently the same way as the other non-P2P ports — see `CameraRemotePacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

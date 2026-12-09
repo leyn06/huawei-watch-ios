@@ -161,6 +161,14 @@ public enum DeviceConfigCommand: UInt8 {
     /// being exactly a request/response pair. See
     /// `PermissionCheckPackets.swift`.
     case permissionCheck = 0x38
+    /// Confirmed from `CameraRemote.java`'s own top-level `id = 0x01`
+    /// constant — numerically identical to `DeviceConfig.id`
+    /// (`HuaweiService.deviceConfig`), not a coincidence of this
+    /// catalogue; `CameraRemote.java` is a separate upstream source
+    /// file that simply shares `DeviceConfig`'s service namespace for
+    /// its two commands. See `CameraRemotePackets.swift`.
+    case cameraRemoteStatus = 0x29
+    case cameraRemoteSetup = 0x2A
 }
 
 /// Commands within the Ephemeris service (0x1F). All three confirmed
