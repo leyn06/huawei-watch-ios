@@ -55,6 +55,44 @@ Tout ce qui a été capturé jusqu'ici (voir les entrées « capture en direct d
    ```
 
    Note de transcription (pas de l'analyse — juste une description de la forme brute, pour qu'un futur passage ne se méprenne pas) : le 1er et le 3ème de ces cinq paquets ne commencent pas par l'octet magique `0x5A` habituel que partagent tous les autres paquets de ce document ; ils se lisent comme des fragments en plein milieu d'une valeur (le 1er se termine au milieu de ce qui ressemble au contenu que le 2ème commence, et le 3ème reprend au milieu d'une valeur). La longueur déclarée du 2ème paquet (`0x02A1` = 673) ne correspond pas non plus à sa longueur capturée. Explication la plus probable, pas encore confirmée : LightBlue (ou le copier-coller du porteur du projet) a découpé un gros paquet en plusieurs morceaux capturés séparément. Laissés exactement tels quels plutôt que réassemblés, puisque les réassembler serait déjà l'étape d'analyse qui est reportée.
+
+   **Troisième lot (2026-12-09) — contexte différent, pas une tentative d'appairage : capturé pendant l'installation d'une appli sur la montre.** Le porteur du projet a relayé huit paquets vus en succession rapide (LightBlue, mode hex) pendant le téléchargement/l'installation d'une appli sur la montre elle-même, cinq avec horodatage (du plus ancien au plus récent ci-dessous) et trois autres sans. Enregistrés tels quels, sans analyse, comme pour les deux lots d'appairage ci-dessus :
+
+   ```
+   [18:56:53.569] 5A 00 39 00 28 05 7C 01 01 7D 10 D9 1C 57 10 C0 E8 D4 AF DE C6 22 03 40 C7 F1 67 7E 1F 64 18 09 E5 C3 4D 0C 82 AE D0 8E 6F 18 F3 BC 71 2F AB 10 54 86 CC 8F 8F 6A B5 25 4D 35 A4 F3 EC FE
+   ```
+
+   ```
+   [18:56:54.438] 5A 00 39 00 28 05 7C 01 01 7D 10 E0 20 60 E8 27 8E F2 02 D8 53 EF C3 B3 E0 62 F2 7E 1F 89 A3 3B 0B FB AB DE 53 86 B6 6C C0 20 17 F3 C2 2A 6C 5A 69 75 77 FF 1A B5 CA 06 FB B8 A8 D4 9B 7B
+   ```
+
+   ```
+   [18:56:55.171] 5A 00 39 00 28 05 7C 01 01 7D 10 F7 32 81 53 69 E2 17 E8 94 B9 B0 0E 7D FF 83 07 7E 1F D4 E6 C5 AD D0 1D F8 9B D0 3F B6 FE AA 43 1F 5E 99 6A CD A6 A5 44 86 8B 2E 21 55 3B 17 EF 8D 86 58
+   ```
+
+   ```
+   [18:56:55.444] 5A 00 09 00 0B 02 7F 04 00 01 86 A0 5E 6D
+   ```
+
+   ```
+   [18:56:55.518] 5A 00 39 00 28 05 7C 01 01 7D 10 38 4C FB 43 DB 3C 4B 78 91 69 18 90 8C 68 BB DB 7E 1F 3C 22 22 D5 58 3B AD 66 E3 38 B5 18 B5 6E 57 96 4E 1A BF 8B 09 FF 5A 55 EA 60 10 DA 0C 03 69 82 4C
+   ```
+
+   Et trois autres, relayés sans horodatage, dans l'ordre donné :
+
+   ```
+   5A 00 39 00 28 05 7C 01 01 7D 10 49 DD 74 53 2B B7 12 1D DA 7A 2C F8 5B E0 F8 20 7E 1F 3B 16 22 D1 64 E7 06 D7 7E 1B 65 43 B2 09 09 AD 16 08 FB 53 D8 34 27 1A 73 96 2E 89 50 85 B5 B1 B8
+   ```
+
+   ```
+   5A 00 39 00 28 05 7C 01 01 7D 10 FA 87 99 AF F8 AB BC DF BA 91 E4 47 26 80 75 6B 7E 1F 17 3D 7F 43 DB C5 B6 93 73 29 73 E3 54 2B CE D9 36 CF E4 54 4C 08 A2 FA 99 49 46 EE 73 47 D4 BF E2
+   ```
+
+   ```
+   5A 00 39 00 28 05 7C 01 01 7D 10 1D C0 B8 8D 4B 66 A3 17 18 D8 9C A3 DB DE 09 41 7E 1F 35 DF 25 27 85 82 10 70 3C 6E 2E 2E 55 FE 9C 8C 93 6B C9 50 EF 1A C8 75 30 E4 94 C0 FA 44 C5 20 B8
+   ```
+
+   Le porteur du projet a signalé que ceux-ci arrivaient « très vite » par rapport aux captures précédentes, cohérent avec un transfert de données actif (une installation d'appli) plutôt qu'un trafic périodique/au repos. Laissés entièrement non disséqués, comme demandé précédemment pour les lots d'appairage ci-dessus — aucune affirmation faite ici sur l'ID de service, le champ de longueur ou le type d'enveloppe pour aucun de ces huit paquets.
 2. **Corréler une action précise avec un paquet.** Déclencher quelque chose de concret (une notif d'appel/SMS entrant, ou ce à quoi ressemble « envoyer un message à la montre » dans Huawei Health) pendant une capture, et noter quel paquet apparaît juste après. C'est comme ça que la commande `Notifications`/`0x0C`, toujours non cataloguée, serait identifiée (les *services* `0x1F`/`0x2C` que cette ligne mentionnait ici sont résolus maintenant — voir la note « deux mystères de longue date résolus » de la question ouverte #1). Moins d'effort, sans risque, mais ça ne confirme que *quel* message fait quoi, pas sa structure en octets (toujours chiffré).
 
 ## Demandes Antipode
