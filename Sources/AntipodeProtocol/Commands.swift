@@ -272,8 +272,19 @@ public enum FitnessDataCommand: UInt8 {
     case deviceReportThreshold = 0x0E
     case truSleep = 0x16
     case enableAutomaticHeartRate = 0x17
+    // No case for 0x13/0x21: `HeartRateZoneConfigPacket` uses those two
+    // ids (simple/extended) for what's functionally the same request as
+    // `TrackP2PPackets.swift`'s already-ported P2P equivalent — a device
+    // gets exactly one of the two paths, never both (see
+    // `TrackP2PPackets.swift`'s own file comment). Deliberately not
+    // added here or ported in `FitnessDataExtrasPackets.swift`, to avoid
+    // maintaining two parallel implementations of one feature.
+    case enableRealtimeHeartRate = 0x1C
+    case highHeartRateAlert = 0x1D
+    case lowHeartRateAlert = 0x22
     case notifyRestHeartRate = 0x23
     case enableAutomaticSpo2 = 0x24
+    case lowSpoAlert = 0x25
     case runPaceConfig = 0x28
     case mediumToStrengthThreshold = 0x29
     case skinTemperatureMeasurement = 0x2A

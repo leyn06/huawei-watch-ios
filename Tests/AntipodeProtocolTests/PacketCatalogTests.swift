@@ -104,6 +104,28 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x27, commandId: 0x06),
             "watchface.watchfaceNameInfo"
         )
+        // Notifications (0x02) -- already wired before NotificationsPackets.swift;
+        // confirms the newly-added notificationRemoveAction case resolves.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x02, commandId: 0x06),
+            "notifications.notificationRemoveAction"
+        )
+        // Calls (0x04), wired in alongside CallsPackets.swift (already
+        // correctly wired beforehand, per that commit's own doc comment).
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x04, commandId: 0x01),
+            "calls.answerCallResponse"
+        )
+        // FitnessData (0x07) -- confirms the three enum cases added
+        // alongside FitnessDataExtrasPackets.swift resolve too.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x1C),
+            "fitnessData.enableRealtimeHeartRate"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x25),
+            "fitnessData.lowSpoAlert"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {
