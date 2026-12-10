@@ -394,6 +394,8 @@ No upstream JUnit test file exists for `Notifications.java`; test vectors were c
 
 The one parse method, `AnswerCallResponse.parseTlv`, reads `this.tlv.getByte(0x01)` twice upstream — once per `if`/`else if` comparison, each read unguarded, so either one throws `MissingTagException` if the tag is missing. Ported as a single read instead (the tag can't change value between upstream's two reads of it, so this is behaviorally identical, not a simplification that changes anything observable) feeding a `switch`: `0x01` → reject, `0x02` → accept, anything else → upstream's own default, `Action.UNKNOWN`. Upstream's own comment on that default: "find more values, if there are any" — left exactly that open, no values guessed at.
 
+**Update (same day, caught on review)**: the first pass of this section's commit omitted one detail confirmed directly from source: `AnswerCallResponse`'s constructor explicitly sets `this.isEncrypted = false`, a deviation from `HuaweiPacket`'s own `protected boolean isEncrypted = true;` base-class default that most other packet types in this project just inherit silently. Nothing wrong was claimed before — it just wasn't mentioned — so this is an addition, not a correction of a wrong claim. Now recorded in `CallsPackets.swift`'s own doc comment too.
+
 No upstream JUnit test file exists for `Calls.java` either (upstream's own comment: "TODO: tests"); test vectors were built directly with `HuaweiTLV.put(...)` rather than an independent hex encoder, since this file only tests parsing, never serialization, so there's no circularity risk — see `CallsPacketsTests.swift`.
 
 ## Open questions

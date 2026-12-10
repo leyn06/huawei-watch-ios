@@ -34,7 +34,15 @@ public enum CallAnswerAction: Equatable {
 /// `Calls.AnswerCallResponse` upstream (command `0x01`): a watch ->
 /// phone-only packet, so this file has no request builder -- the watch
 /// sends this unprompted once the wearer has acted on an in-progress
-/// call notification.
+/// call notification. Upstream explicitly sets `this.isEncrypted =
+/// false` in this class's constructor -- a deviation from
+/// `HuaweiPacket`'s own `protected boolean isEncrypted = true;`
+/// base-class default that most other packet types just inherit
+/// silently (see e.g. `GpsAndTimePackets.swift`'s file comment). Purely
+/// documentary for this project, same as elsewhere: this file builds
+/// plaintext TLV payloads only and leaves envelope/encryption
+/// composition to the caller, but it's worth recording that this
+/// particular response is confirmed to travel unencrypted.
 public enum AnswerCallResponse {
     public static let commandId: UInt8 = CallsCommand.answerCallResponse.rawValue
 
