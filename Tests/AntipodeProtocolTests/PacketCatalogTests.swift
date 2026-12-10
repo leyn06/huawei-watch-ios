@@ -99,6 +99,11 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x2A, commandId: 0x03),
             "app.appNames"
         )
+        // Watchface (0x27), wired in alongside WatchfacePackets.swift.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x27, commandId: 0x06),
+            "watchface.watchfaceNameInfo"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {

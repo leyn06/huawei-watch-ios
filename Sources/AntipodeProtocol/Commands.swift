@@ -366,3 +366,15 @@ public enum AppCommand: UInt8 {
     case appNames = 0x03
     case appInfoParams = 0x06
 }
+
+/// Commands within the Watchface service (0x27). Confirmed directly
+/// from `Watchface.java`. `0x04` is never used anywhere in that file —
+/// a real gap in upstream's own command numbering, not an omission
+/// here.
+public enum WatchfaceCommand: UInt8 {
+    case watchfaceParams = 0x01
+    case deviceWatchInfo = 0x02
+    case watchfaceOperation = 0x03
+    case watchfaceConfirm = 0x05
+    case watchfaceNameInfo = 0x06
+}

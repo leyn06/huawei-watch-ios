@@ -97,4 +97,34 @@ final class TLVTests: XCTestCase {
         let tlv = HuaweiTLV().put(0x01, 0.0)
         XCTAssertEqual(try tlv.bytes(0x01), [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
     }
+
+    // MARK: - asInteger
+    // Mirrors upstream `HuaweiTLV.getAsInteger`: a 1-byte field reads
+    // as an unsigned byte, a 2-byte field as an unsigned short, and
+    // anything else as a plain 4-byte int. Already present in this
+    // file before any port actually needed it; first exercised by
+    // WatchfacePackets.swift's `width`/`height` fields, which upstream
+    // reads this same way rather than with a fixed-width getter.
+
+    func testAsIntegerOneByteIsUnsigned() throws {
+        let tlv = HuaweiTLV().put(0x01, UInt8(0xFF))
+        XCTAssertEqual(try tlv.asInteger(0x01), 255)
+    }
+
+    func testAsIntegerTwoBytesIsUnsigned() throws {
+        // 0xFFFF as a signed Int16 would be -1; asInteger must widen
+        // it to 65535 instead, matching Java's `& 0xFFFF` masking.
+        let tlv = HuaweiTLV().put(0x01, [0xFF, 0xFF])
+        XCTAssertEqual(try tlv.asInteger(0x01), 65535)
+    }
+
+    func testAsIntegerFourBytesIsPlainInt32() throws {
+        let tlv = HuaweiTLV().put(0x01, Int32(466))
+        XCTAssertEqual(try tlv.asInteger(0x01), 466)
+    }
+
+    func testAsIntegerThrowsOnMissingTag() {
+        let tlv = HuaweiTLV()
+        XCTAssertThrowsError(try tlv.asInteger(0x99))
+    }
 }
