@@ -235,6 +235,8 @@ public enum NotificationsCommand: UInt8 {
     case notificationConstraints = 0x02
     case notificationState = 0x04
     case notificationCapabilities = 0x05
+    /// Phone -> watch: dismiss a previously-pushed notification.
+    case notificationRemoveAction = 0x06
     /// Phone -> watch: Do-Not-Disturb-while-not-worn on/off. Not a
     /// messaging command — see the correction note above.
     case wearMessagePush = 0x08
