@@ -388,6 +388,14 @@ Two further confirmed-from-source quirks, both transcribed rather than corrected
 
 No upstream JUnit test file exists for `Notifications.java`; test vectors were computed independently the same way as the other non-P2P ports — see `NotificationsPacketsTests.swift`.
 
+### 19. Calls: the smallest top-level service so far, and a reminder that call *notifications* live elsewhere
+
+`Calls.java` (service `0x04`) is now ported in `Sources/AntipodeProtocol/CallsPackets.swift`. It's the smallest top-level service ported so far: exactly one packet, `AnswerCallResponse` (command `0x01`), and it's watch → phone only — there's no request builder in this file at all, because the watch sends this unprompted once the wearer has accepted or rejected an in-progress call using the watch itself (a button press or a gesture). Upstream's own file-level comment is worth repeating here since it's easy to assume otherwise: the *initial* call notification — ringing, caller name/number — is not this service's job; that's handled by `Notifications` (`NotificationType.call`, among others), already ported in `NotificationsPackets.swift`. `CallsCommand` and `PacketCatalog.swift`'s `.calls` wiring both already existed correctly from an earlier session — nothing to fix there, unlike a few of the services ported before this one.
+
+The one parse method, `AnswerCallResponse.parseTlv`, reads `this.tlv.getByte(0x01)` twice upstream — once per `if`/`else if` comparison, each read unguarded, so either one throws `MissingTagException` if the tag is missing. Ported as a single read instead (the tag can't change value between upstream's two reads of it, so this is behaviorally identical, not a simplification that changes anything observable) feeding a `switch`: `0x01` → reject, `0x02` → accept, anything else → upstream's own default, `Action.UNKNOWN`. Upstream's own comment on that default: "find more values, if there are any" — left exactly that open, no values guessed at.
+
+No upstream JUnit test file exists for `Calls.java` either (upstream's own comment: "TODO: tests"); test vectors were built directly with `HuaweiTLV.put(...)` rather than an independent hex encoder, since this file only tests parsing, never serialization, so there's no circularity risk — see `CallsPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

@@ -388,6 +388,14 @@ Deux autres bizarreries confirmées à partir de la source, toutes deux transcri
 
 Aucun fichier de test JUnit d'origine n'existe pour `Notifications.java` ; les vecteurs de test ont été calculés indépendamment de la même façon que pour les autres portages non-P2P — voir `NotificationsPacketsTests.swift`.
 
+### 19. Calls : le plus petit service de haut niveau à ce jour, et un rappel que les notifications d'appel vivent ailleurs
+
+`Calls.java` (service `0x04`) est maintenant porté dans `Sources/AntipodeProtocol/CallsPackets.swift`. C'est le plus petit service de haut niveau porté à ce jour : exactement un paquet, `AnswerCallResponse` (commande `0x01`), et il est uniquement montre → téléphone — il n'y a aucun constructeur de requête dans ce fichier du tout, car la montre envoie ceci sans y être invitée une fois que le porteur a accepté ou rejeté un appel en cours depuis la montre elle-même (une pression de bouton ou un geste). Le propre commentaire de niveau fichier de l'amont vaut la peine d'être répété ici car il est facile de supposer le contraire : la notification *initiale* d'appel — sonnerie, nom/numéro de l'appelant — n'est pas le travail de ce service ; c'est géré par `Notifications` (`NotificationType.call`, entre autres), déjà porté dans `NotificationsPackets.swift`. `CallsCommand` et le câblage `.calls` de `PacketCatalog.swift` existaient déjà correctement tous les deux depuis une session antérieure — rien à corriger là, contrairement à plusieurs des services portés avant celui-ci.
+
+L'unique méthode d'analyse, `AnswerCallResponse.parseTlv`, lit `this.tlv.getByte(0x01)` deux fois en amont — une fois par comparaison `if`/`else if`, chaque lecture non protégée, donc l'une ou l'autre lève `MissingTagException` si le tag est manquant. Porté comme une seule lecture à la place (le tag ne peut pas changer de valeur entre les deux lectures de l'amont, donc c'est comportementalement identique, pas une simplification qui change quoi que ce soit d'observable) alimentant un `switch` : `0x01` → rejet, `0x02` → acceptation, tout le reste → le propre défaut de l'amont, `Action.UNKNOWN`. Le propre commentaire de l'amont sur ce défaut : « find more values, if there are any » (« trouver plus de valeurs, s'il y en a ») — laissé exactement aussi ouvert, aucune valeur devinée.
+
+Aucun fichier de test JUnit d'origine n'existe non plus pour `Calls.java` (le propre commentaire de l'amont : « TODO: tests ») ; les vecteurs de test ont été construits directement avec `HuaweiTLV.put(...)` plutôt qu'un encodeur hexadécimal indépendant, puisque ce fichier ne teste que l'analyse, jamais la sérialisation, donc sans risque de circularité — voir `CallsPacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**
