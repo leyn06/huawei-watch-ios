@@ -126,6 +126,13 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x25),
             "fitnessData.lowSpoAlert"
         )
+        // Ephemeris (0x1F), wired in alongside EphemerisPackets.swift
+        // (already correctly wired beforehand, per that commit's own
+        // doc comment).
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1F, commandId: 0x02),
+            "ephemeris.parameterConsult"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {
