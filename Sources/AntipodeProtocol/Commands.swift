@@ -88,6 +88,11 @@ public enum HuaweiService: UInt8 {
     /// unsure of the exact generational boundary; not resolved further
     /// here. See `FileDownload2CCommand`.
     case fileDownload2C = 0x2C
+    /// A generic app-to-app data-sync channel between the phone and a
+    /// watch-side app/service, identified by source/destination package
+    /// names rather than this project's usual fixed command shapes. See
+    /// `DataSyncCommand` and `DataSyncPackets.swift`.
+    case dataSync = 0x37
 }
 
 /// Commands within the DeviceConfig service (0x01) — pairing, bonding,
@@ -390,4 +395,13 @@ public enum WatchfaceCommand: UInt8 {
     case watchfaceOperation = 0x03
     case watchfaceConfirm = 0x05
     case watchfaceNameInfo = 0x06
+}
+
+/// Commands within the DataSync service (0x37). Confirmed directly
+/// from `DataSync.java`.
+public enum DataSyncCommand: UInt8 {
+    case configCommand = 0x01
+    case eventCommand = 0x02
+    case dataCommand = 0x03
+    case dictDataCommand = 0x04
 }

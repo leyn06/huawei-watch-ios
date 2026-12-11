@@ -133,6 +133,13 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x1F, commandId: 0x02),
             "ephemeris.parameterConsult"
         )
+        // DataSync (0x37) -- a brand new HuaweiService case, wired in
+        // alongside DataSyncPackets.swift (unlike the services above,
+        // this one had no catalog entry at all beforehand).
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x37, commandId: 0x02),
+            "dataSync.eventCommand"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {

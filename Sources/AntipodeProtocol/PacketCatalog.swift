@@ -74,6 +74,8 @@ public enum HuaweiPacketCatalog {
             return AppCommand(rawValue: commandId).map(describe)
         case .watchface:
             return WatchfaceCommand(rawValue: commandId).map(describe)
+        case .dataSync:
+            return DataSyncCommand(rawValue: commandId).map(describe)
         case .disconnectNotificationOrFindPhone, .localeConfig,
              .fileUpload, .workMode, .earphones, .menstrual, .p2p:
             // These services are catalogued by name (Commands.swift) but
@@ -103,4 +105,5 @@ public enum HuaweiPacketCatalog {
     private static func describe(_ command: AccountRelatedCommand) -> String { String(describing: command) }
     private static func describe(_ command: AppCommand) -> String { String(describing: command) }
     private static func describe(_ command: WatchfaceCommand) -> String { String(describing: command) }
+    private static func describe(_ command: DataSyncCommand) -> String { String(describing: command) }
 }
