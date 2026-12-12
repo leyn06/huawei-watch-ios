@@ -67,6 +67,9 @@ public enum HuaweiService: UInt8 {
     case workMode = 0x26
     case watchface = 0x27
     case app = 0x2A
+    /// FreeBuds-style earphone controls (ANC, transparency, voice
+    /// boost, in-ear detection, "better audio quality"). See
+    /// `EarphonesCommand`.
     case earphones = 0x2B
     case menstrual = 0x32
     case p2p = 0x34
@@ -423,4 +426,27 @@ public enum FileUploadCommand: UInt8 {
     case fileNextChunkSend = 0x06
     case fileUploadResult = 0x07
     case fileUploadDeviceResponse = 0x08
+}
+
+/// Commands within the Earphones service (0x2B). Confirmed directly
+/// from `Earphones.java` plus the request-builder classes it depends
+/// on in `service/devices/huawei/requests/` (`SetAudioModeRequest`,
+/// `SetANCModeRequest`, `SetBetterAudioQualityRequest`,
+/// `SetVoiceBoostRequest`) for the enum values those classes pass in --
+/// those request-builder/orchestration classes are otherwise out of
+/// this project's scope (see Commands.swift's header), but their
+/// nested enums were the only source for the byte codes used here.
+public enum EarphonesCommand: UInt8 {
+    case inEarState = 0x03
+    /// Shared by **three** different upstream request classes --
+    /// `SetAudioModeRequest`, `SetANCModeRequest`, and
+    /// `SetVoiceBoostRequest` -- which all literally declare `id =
+    /// 0x04` in `Earphones.java`. See `EarphonesPackets.swift` for how
+    /// the TLV tag used (`0x01` vs `0x02`) and a leading discriminator
+    /// byte inside the `0x02`-tagged payloads tell the three apart.
+    case setAudioSubMode = 0x04
+    case setPauseWhenRemovedFromEar = 0x10
+    case getAudioMode = 0x2A
+    case setBetterAudioQuality = 0xA2
+    case getBetterAudioQuality = 0xA3
 }

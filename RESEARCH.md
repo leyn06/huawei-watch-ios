@@ -444,6 +444,20 @@ One command, `FileNextChunkSend` (`0x06`), is **deliberately not ported** as a r
 
 No upstream JUnit test file exists for `FileUpload.java` either; test vectors for the payload-builder functions were computed independently with a Python TLV encoder, and the parse-side tests build their input TLVs directly with `HuaweiTLV.put(...)` instead, for the same non-circularity reason as the other services above — see `FileUploadPacketsTests.swift`.
 
+### 24. Earphones: a command id shared three ways, and enums that live outside the file being ported
+
+`Earphones.java` (service `0x2B`) is now ported in `Sources/AntipodeProtocol/EarphonesPackets.swift` — FreeBuds-style earphone controls (overall audio mode, ANC strength, "clear voice"/voice-boost, pause-when-removed-from-ear, in-ear detection, "better audio quality"). `earphones` already existed as a `HuaweiService` case from an earlier session but had no per-command enum yet (same situation `fileUpload` was in before section 23 above) — this port adds `EarphonesCommand` and wires it in.
+
+The one genuinely unusual thing about this file: `SetAudioModeRequest`, `SetANCModeRequest`, and `SetVoiceBoostRequest` all three declare `public static final byte id = 0x04;` — the identical command id for three different-looking request classes, confirmed by reading the file directly rather than assumed from three similarly-named neighbors. They're told apart by which TLV tag they use (`0x01` for the overall mode, `0x02` for a sub-mode setting) and, for the two sharing tag `0x02`, by a leading discriminator byte: `SetANCModeRequest` always sends `AudioMode.ANC`'s own raw value (`0x01`) as that first byte, and `SetVoiceBoostRequest` always sends `AudioMode.TRANSPARENCY`'s raw value (`0x02`) — i.e. the "which overall mode is this a sub-setting of" discriminator, not either request's own mode value. Ported as three separate functions sharing one `commandId` constant, mirroring upstream's own choice to keep three separate nested classes rather than one shared implementation.
+
+A second quirk worth its own mention: `SetVoiceBoostRequest.VoiceBoostMode`'s codes are `ON = 0x01`, `OFF = 0x02` — not the `0`/`1` off/on pair used almost everywhere else in this project. Transcribed exactly, not "normalized" to match the more common shape.
+
+None of the four enums needed here (`AudioMode`, `ANCMode`, `VoiceBoostMode`, `AudioQualityMode`) are declared in `Earphones.java` itself — they live in four separate request-builder/orchestration classes under `service/devices/huawei/requests/`, a layer otherwise out of this project's scope (the stateful BLE-orchestration layer, which depends on the crypto/handshake layer ported separately — see `Commands.swift`'s header). Those four files were read only as the source for these byte codes, not ported as a whole.
+
+One more asymmetry, flagged rather than silently resolved: `GetAudioModeRequest.Request`'s constructor never assigns `this.tlv` at all, while its sibling `GetBetterAudioQuality.Request` — an otherwise identical bare, parameterless constructor — explicitly sets `this.tlv = new HuaweiTLV()`. Serializing `GetAudioModeRequest.Request` as shipped would throw a `NullPointerException` in the generic `HuaweiPacket.serialize()` path. Read as a plain oversight (a missing initializer line) rather than a deliberately different wire shape, this port gives `EarphonesGetAudioModeRequest.payload()` the same empty-TLV shape its sibling's explicit initialization implies was intended, while recording the discrepancy in both this file and `EarphonesPackets.swift`'s own doc comments rather than assuming it away silently.
+
+No upstream JUnit test file exists for `Earphones.java` either; test vectors for the payload-builder functions were computed independently with a Python TLV encoder, and the parse-side tests build their input TLVs directly with `HuaweiTLV.put(...)` instead, for the same non-circularity reason as the other services above — see `EarphonesPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

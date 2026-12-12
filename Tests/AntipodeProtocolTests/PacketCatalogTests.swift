@@ -147,6 +147,13 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x28, commandId: 0x04),
             "fileUpload.fileUploadConsultAck"
         )
+        // Earphones (0x2B) -- previously in the catch-all
+        // no-per-command-enum-yet list; now wired in alongside
+        // EarphonesPackets.swift.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x2B, commandId: 0x03),
+            "earphones.inEarState"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {
