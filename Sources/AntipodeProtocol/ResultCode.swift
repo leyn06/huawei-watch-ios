@@ -35,6 +35,11 @@
 // that's a distinct error code, a success variant analogous to
 // Weather's `+3`, or something else — so this project doesn't guess.
 //
+// `Weather.java` is now itself ported (`WeatherPackets.swift`) —
+// `WeatherStartResult.parse` is the exact call site described above,
+// confirming `weatherAlternateSuccess` against the live source rather
+// than this header's earlier second-hand description of it.
+//
 // Ported from (the shared pattern observed across):
 //
 //     Gadgetbridge — devices/huawei/packets/Weather.java (the `+3` variant)
