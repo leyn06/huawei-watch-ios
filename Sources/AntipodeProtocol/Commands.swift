@@ -369,11 +369,17 @@ public enum MusicControlCommand: UInt8 {
     case musicStatusResponse = 0x01
     case musicInfo = 0x02
     case control = 0x03
+    // 0x09 (uploadMusicFileInfo) was missing from this enum until
+    // MusicControlPackets.swift was ported -- UploadMusicFileInfo.id
+    // is declared `int` rather than `byte` upstream, unlike every
+    // other case here, confirmed directly from source (see
+    // MusicControlPackets.swift's own header comment for that file).
     case musicInfoParams = 0x04
     case musicList = 0x05
     case musicPlaylists = 0x06
     case musicPlaylistMusics = 0x07
     case musicOperation = 0x08
+    case uploadMusicFileInfo = 0x09
     case extendedMusicInfoParams = 0x0D
 }
 

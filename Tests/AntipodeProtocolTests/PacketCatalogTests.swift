@@ -160,6 +160,14 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x09, commandId: 0x01),
             "ota.startQuery"
         )
+        // MusicControl (0x25) -- service id and a 9-case command enum
+        // were already scaffolded from an earlier session; command
+        // 0x09 (uploadMusicFileInfo) was the one missing case, added
+        // alongside MusicControlPackets.swift.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x25, commandId: 0x09),
+            "musicControl.uploadMusicFileInfo"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {
