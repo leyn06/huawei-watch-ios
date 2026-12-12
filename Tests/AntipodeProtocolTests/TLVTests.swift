@@ -127,4 +127,76 @@ final class TLVTests: XCTestCase {
         let tlv = HuaweiTLV()
         XCTAssertThrowsError(try tlv.asInteger(0x99))
     }
+
+    // MARK: - byte(_:default:)
+    // Added alongside FileUploadPackets.swift, which is the first port
+    // to need it (`FileUploadDeviceResponse.Response`'s
+    // `getByte(0x01, (byte) 0)`). Confirmed from source to be a plain
+    // try/catch wrapper around the single-argument `getByte`, unlike
+    // `asInteger(_:default:)` below.
+
+    func testByteWithDefaultReturnsValueWhenPresent() {
+        let tlv = HuaweiTLV().put(0x01, UInt8(0x42))
+        XCTAssertEqual(tlv.byte(0x01, default: 0), 0x42)
+    }
+
+    func testByteWithDefaultReturnsDefaultWhenMissing() {
+        let tlv = HuaweiTLV()
+        XCTAssertEqual(tlv.byte(0x99, default: 7), 7)
+    }
+
+    // MARK: - asInteger(_:default:)
+    // Added alongside FileUploadPackets.swift
+    // (`FileUploadDeviceResponse.Response`'s `getAsInteger(0x7f, 0)`).
+    // A genuinely different algorithm from the single-argument
+    // `asInteger(_:)` above, confirmed by reading both Java overloads
+    // side by side -- not that method wrapped in a try/catch. The
+    // tests below specifically exercise the cases where the two
+    // diverge: a 3-byte or 0-byte value, which the single-argument
+    // version (via this file's own `int32(_:)`) would crash on rather
+    // than gracefully default.
+
+    func testAsIntegerWithDefaultOneByte() {
+        let tlv = HuaweiTLV().put(0x01, UInt8(0xFF))
+        XCTAssertEqual(tlv.asInteger(0x01, default: -1), 255)
+    }
+
+    func testAsIntegerWithDefaultTwoBytes() {
+        let tlv = HuaweiTLV().put(0x01, [0xFF, 0xFF])
+        XCTAssertEqual(tlv.asInteger(0x01, default: -1), 65535)
+    }
+
+    func testAsIntegerWithDefaultThreeBytesFoldsWithoutCrashing() {
+        // The single-argument asInteger(_:) would crash here (its
+        // `default:` branch demands exactly 4 bytes) -- this overload
+        // must not.
+        let tlv = HuaweiTLV().put(0x01, [0x01, 0x02, 0x03])
+        XCTAssertEqual(tlv.asInteger(0x01, default: -1), 0x010203)
+    }
+
+    func testAsIntegerWithDefaultFourBytesCanBeNegative() {
+        // Top bit set on a full 4-byte fold -- matches Java's signed
+        // `int` semantics, same as the single-argument asInteger(_:)
+        // would produce for the same 4 bytes.
+        let tlv = HuaweiTLV().put(0x01, [0xFF, 0xFF, 0xFF, 0xFF])
+        XCTAssertEqual(tlv.asInteger(0x01, default: 0), -1)
+    }
+
+    func testAsIntegerWithDefaultZeroBytesReturnsDefault() {
+        let tlv = HuaweiTLV().put(0x01, [UInt8]())
+        XCTAssertEqual(tlv.asInteger(0x01, default: 99), 99)
+    }
+
+    func testAsIntegerWithDefaultMoreThanFourBytesReturnsDefault() {
+        // Also where this overload diverges from upstream's own
+        // single-argument getAsInteger, which would silently read
+        // only the first 4 bytes instead of defaulting.
+        let tlv = HuaweiTLV().put(0x01, [0x01, 0x02, 0x03, 0x04, 0x05])
+        XCTAssertEqual(tlv.asInteger(0x01, default: 99), 99)
+    }
+
+    func testAsIntegerWithDefaultReturnsDefaultWhenMissing() {
+        let tlv = HuaweiTLV()
+        XCTAssertEqual(tlv.asInteger(0x99, default: 42), 42)
+    }
 }

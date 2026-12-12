@@ -140,6 +140,13 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x37, commandId: 0x02),
             "dataSync.eventCommand"
         )
+        // FileUpload (0x28) -- previously in the catch-all
+        // no-per-command-enum-yet list; now wired in alongside
+        // FileUploadPackets.swift.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x28, commandId: 0x04),
+            "fileUpload.fileUploadConsultAck"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {

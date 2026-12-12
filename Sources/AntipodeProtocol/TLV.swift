@@ -248,6 +248,15 @@ public final class HuaweiTLV {
         try bytes(tag)[0]
     }
 
+    /// Mirrors Java's two-argument `getByte(tag, defaultValue)`: unlike
+    /// `asInteger(_:default:)` below, this one really is just the
+    /// single-argument `getByte` wrapped in a try/catch upstream too --
+    /// confirmed by reading both overloads side by side, not assumed
+    /// from the similar signature.
+    public func byte(_ tag: UInt8, default defaultValue: UInt8) -> UInt8 {
+        (try? byte(tag)) ?? defaultValue
+    }
+
     public func bool(_ tag: UInt8) throws -> Bool {
         try bytes(tag)[0] == 1
     }
@@ -279,6 +288,44 @@ public final class HuaweiTLV {
         default:
             return Int(try int32(tag))
         }
+    }
+
+    /// Mirrors Java's two-argument `getAsInteger(tag, def)` --
+    /// confirmed by reading `HuaweiTLV.java` directly to be a
+    /// genuinely *different* implementation from the single-argument
+    /// `asInteger(_:)` above, not that method wrapped in a try/catch.
+    /// Upstream's two-arg overload manually folds 1-4 bytes into an
+    /// unsigned-per-byte running total via a bit-shifting loop, and
+    /// returns `defaultValue` outright for a 0-byte or >4-byte value --
+    /// it does **not** fall through to a 4-byte `ByteBuffer.getInt()`
+    /// read the way the single-argument overload's own `default:`
+    /// branch does. That matters because the single-argument version
+    /// would crash for a 3-byte or 0-byte value (an unchecked
+    /// `BufferUnderflowException` in Java; a fatal trap in this port's
+    /// `int32(_:)`, which demands exactly 4 bytes), where this
+    /// two-argument version instead safely returns a real 3-byte value
+    /// or `defaultValue` respectively. `(try? asInteger(tag)) ??
+    /// defaultValue` would NOT reproduce this -- it would still crash
+    /// on those lengths rather than defaulting, since the crash
+    /// happens before any error is thrown to catch.
+    public func asInteger(_ tag: UInt8, default defaultValue: Int) -> Int {
+        guard let b = try? bytes(tag), !b.isEmpty, b.count <= 4 else {
+            return defaultValue
+        }
+        if b.count == 4 {
+            // A full 4-byte fold can be negative, same as `int32(_:)`
+            // -- matches Java's `int res` semantics exactly, since
+            // OR-ing 4 unsigned bytes into a 32-bit accumulator is bit-
+            // for-bit identical to a big-endian 4-byte signed read.
+            // Computed directly from `b` (already in hand) rather than
+            // re-fetching via `int32(tag)`.
+            return Int(b.withUnsafeBytes { $0.load(as: Int32.self) }.bigEndian)
+        }
+        var result = 0
+        for byte in b {
+            result = (result << 8) | Int(byte)
+        }
+        return result
     }
 
     public func string(_ tag: UInt8) throws -> String {

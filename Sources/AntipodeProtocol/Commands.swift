@@ -405,3 +405,22 @@ public enum DataSyncCommand: UInt8 {
     case dataCommand = 0x03
     case dictDataCommand = 0x04
 }
+
+/// Commands within the FileUpload service (0x28). Confirmed directly
+/// from `FileUpload.java`. `fileNextChunkSend` (`0x06`) is listed here
+/// for completeness of the command-id space, but has no corresponding
+/// request builder in `FileUploadPackets.swift` -- see that file's
+/// header comment for why (upstream's own `FileNextChunkSend` class
+/// never builds a TLV payload at all; its real wire content comes from
+/// a separate, stateful raw-chunk-framing method on the shared
+/// `HuaweiPacket` base class, out of scope for this file's static
+/// TLV-payload-function architecture).
+public enum FileUploadCommand: UInt8 {
+    case fileInfoSend = 0x02
+    case fileHashSend = 0x03
+    case fileUploadConsultAck = 0x04
+    case fileNextChunkParams = 0x05
+    case fileNextChunkSend = 0x06
+    case fileUploadResult = 0x07
+    case fileUploadDeviceResponse = 0x08
+}
