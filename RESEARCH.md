@@ -458,6 +458,22 @@ One more asymmetry, flagged rather than silently resolved: `GetAudioModeRequest.
 
 No upstream JUnit test file exists for `Earphones.java` either; test vectors for the payload-builder functions were computed independently with a Python TLV encoder, and the parse-side tests build their input TLVs directly with `HuaweiTLV.put(...)` instead, for the same non-circularity reason as the other services above — see `EarphonesPacketsTests.swift`.
 
+### 25. OTA: a new `asLong` TLV method, an unimplemented comment, and a second raw-chunk framer
+
+`OTA.java` (service `0x09`) is now ported in `Sources/AntipodeProtocol/OTAPackets.swift` — the firmware update handshake: query/negotiate an update, upload its data in chunks, report progress, and fetch its change log. `ota` is a brand new `HuaweiService` case with no prior catalog entry at all (the same situation `dataSync` was in back in section 22). Every request in this file carries upstream's own identical, unresolved comment — `this.isEncrypted = false; // NOTE: not sure but looks like unencrypted` — recorded once in the file's header rather than repeated at every type.
+
+Porting `HuaweiOTAManager.UploadInfo` and a handful of other fields required a new `HuaweiTLV` method this project didn't have yet: `asLong(_:)`, mirroring Java's own `getAsLong(tag)` — the `Int64`-widening sibling of the existing `asInteger(_:) throws -> Int`. Reading `HuaweiTLV.java` directly confirmed it follows the same 1/2-byte-unsigned, 4-byte-signed-and-widened, else-plain-8-byte shape as `asInteger(_:)`, just one width class wider; documented and tested in `TLV.swift`/`TLVTests.swift` alongside the port.
+
+A few things worth recording on their own:
+
+- `OTA.DataChunkRequest.Response` early-returns on an error code (tag `0x7F`), leaving `fileOffset`/`chunkLength`/`bitmap`/`wifiSend` unset — modeled here as a two-case `OTADataChunkResult` enum (`.error`/`.chunk`) rather than a flat struct with sentinel defaults, the same reasoning already used for `DataSyncPackets.swift`'s early-returning `ConfigCommandResponse`.
+- `OTA.NotifyNewVersion`'s constructor carries a comment on its `unkn1` parameter — "1, 2 or 3. If not 1 do not add 0x01 and 0x02 tlv" — that **upstream's own code never actually implements**: all five `.put(...)` calls happen unconditionally in one chain, confirmed by reading the constructor directly, with no `if` anywhere around tags `0x01`/`0x02`. Transcribed as shipped (an unconditional write every time), not as the comment describes — a comment documenting intended-but-unimplemented behavior, not this port's own gap.
+- `OTA.GetMode.Request` is this project's **second** encounter with a packet that bypasses the normal TLV path entirely via a custom `@Override serialize()` — but unlike `FileUpload.FileNextChunkSend`'s stateful raw-chunk framer (section 23), `HuaweiPacket.serializeOTAGetMode()` just hardcodes a fixed 2-byte literal, `{0x01, 0x01}`, confirmed by reading it directly — simple and stateless enough to port directly as `OTAGetModeRequest.payload() -> [UInt8] { [0x01, 0x01] }` rather than left unported.
+- `OTA.NextChunkSend` (command `0x04`), by contrast, **is** left unported, for the same reason as `FileNextChunkSend`: its real wire content comes from `HuaweiPacket.serializeOTAChunk(...)`, a second stateful raw-byte framer with its own bitmap-based already-delivered-chunk-skipping logic, confirmed by reading it directly — materially different from a static TLV-payload function.
+- `OTA.SetStatus`'s command id (`0x09`) happens to numerically match the OTA *service* id itself. Confirmed to be coincidence, not a copy-paste mistake — service id and command id are separate namespaces, and nothing else about `SetStatus` suggests it's misplaced — but flagged in `OTACommand`'s own doc comment since it could look like one at a glance.
+
+No upstream JUnit test file exists for `OTA.java` either; test vectors for the payload-builder functions were computed independently with a Python TLV encoder, and the parse-side tests build their input TLVs directly with `HuaweiTLV.put(...)` instead, for the same non-circularity reason as the other services above — see `OTAPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

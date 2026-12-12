@@ -40,6 +40,10 @@ public enum HuaweiService: UInt8 {
     case calls = 0x04
     case fitnessData = 0x07
     case alarms = 0x08
+    /// Firmware OTA update handshake: query/negotiate an update, upload
+    /// its data in chunks, report progress, and fetch its change log.
+    /// See `OTACommand`.
+    case ota = 0x09
     /// DisconnectNotification and FindPhone share this same service byte
     /// (0x0B) upstream — both `DisconnectNotification.java` and
     /// `FindPhone.java` declare `id = 0x0b`. They are presumably told
@@ -449,4 +453,32 @@ public enum EarphonesCommand: UInt8 {
     case getAudioMode = 0x2A
     case setBetterAudioQuality = 0xA2
     case getBetterAudioQuality = 0xA3
+}
+
+/// Commands within the OTA service (0x09). Confirmed directly from
+/// `OTA.java`. `setStatus`'s command id (`0x09`) happens to numerically
+/// match the OTA *service* id itself -- confirmed to be coincidence,
+/// not a copy-paste mistake: service id and command id are separate
+/// namespaces, and nothing else about `SetStatus` suggests it's
+/// misplaced.
+public enum OTACommand: UInt8 {
+    case startQuery = 0x01
+    case dataParams = 0x02
+    case dataChunkRequest = 0x03
+    /// No request builder exists for this one in `OTAPackets.swift` --
+    /// see that file's header comment for why (the same
+    /// out-of-architecture raw-chunk-framing situation already
+    /// documented for `FileUploadPackets.swift`'s `fileNextChunkSend`).
+    case nextChunkSend = 0x04
+    case sizeReport = 0x05
+    case updateResult = 0x06
+    case deviceError = 0x07
+    case setStatus = 0x09
+    case setAutoUpdate = 0x0C
+    case notifyNewVersion = 0x0E
+    case deviceRequest = 0x0F
+    case progress = 0x12
+    case getMode = 0x13
+    case setChangeLog = 0x14
+    case getChangeLog = 0x15
 }

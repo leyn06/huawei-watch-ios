@@ -199,4 +199,39 @@ final class TLVTests: XCTestCase {
         let tlv = HuaweiTLV()
         XCTAssertEqual(tlv.asInteger(0x99, default: 42), 42)
     }
+
+    // MARK: - asLong(_:)
+    // Added alongside OTAPackets.swift, the first port to need it
+    // (several OTA.java fields read via `getAsLong`). Mirrors Java's
+    // getAsLong: 1/2 bytes unsigned, 4 bytes a signed Int32 widened
+    // (sign-extended) to Int64, else a plain 8-byte read.
+
+    func testAsLongOneByteIsUnsigned() throws {
+        let tlv = HuaweiTLV().put(0x01, UInt8(0xFF))
+        XCTAssertEqual(try tlv.asLong(0x01), 255)
+    }
+
+    func testAsLongTwoBytesIsUnsigned() throws {
+        let tlv = HuaweiTLV().put(0x01, [0xFF, 0xFF])
+        XCTAssertEqual(try tlv.asLong(0x01), 65535)
+    }
+
+    func testAsLongFourBytesIsSignExtended() throws {
+        // A full 4-byte fold with the top bit set is negative, same as
+        // int32(_:) would read it, then sign-extended (not
+        // zero-extended) when widened to Int64 -- matching Java's
+        // `(long) ByteBuffer.getInt()` cast.
+        let tlv = HuaweiTLV().put(0x01, [0xFF, 0xFF, 0xFF, 0xFF])
+        XCTAssertEqual(try tlv.asLong(0x01), -1)
+    }
+
+    func testAsLongEightBytesFallsThroughToInt64() throws {
+        let tlv = HuaweiTLV().put(0x01, Int64(0x0102030405060708))
+        XCTAssertEqual(try tlv.asLong(0x01), 0x0102030405060708)
+    }
+
+    func testAsLongThrowsOnMissingTag() {
+        let tlv = HuaweiTLV()
+        XCTAssertThrowsError(try tlv.asLong(0x99))
+    }
 }

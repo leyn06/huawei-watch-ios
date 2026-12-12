@@ -54,6 +54,8 @@ public enum HuaweiPacketCatalog {
             return FitnessDataCommand(rawValue: commandId).map(describe)
         case .alarms:
             return AlarmsCommand(rawValue: commandId).map(describe)
+        case .ota:
+            return OTACommand(rawValue: commandId).map(describe)
         case .weather:
             return WeatherCommand(rawValue: commandId).map(describe)
         case .gpsAndTime:
@@ -112,4 +114,5 @@ public enum HuaweiPacketCatalog {
     private static func describe(_ command: DataSyncCommand) -> String { String(describing: command) }
     private static func describe(_ command: FileUploadCommand) -> String { String(describing: command) }
     private static func describe(_ command: EarphonesCommand) -> String { String(describing: command) }
+    private static func describe(_ command: OTACommand) -> String { String(describing: command) }
 }

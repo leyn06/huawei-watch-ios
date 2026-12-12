@@ -154,6 +154,12 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x2B, commandId: 0x03),
             "earphones.inEarState"
         )
+        // OTA (0x09) -- a brand new HuaweiService case with no prior
+        // catalog entry at all, wired in alongside OTAPackets.swift.
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x09, commandId: 0x01),
+            "ota.startQuery"
+        )
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {

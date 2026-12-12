@@ -290,6 +290,31 @@ public final class HuaweiTLV {
         }
     }
 
+    /// Mirrors Java's `getAsLong` (first needed by `OTAPackets.swift`):
+    /// interprets 1/2-byte fields as unsigned, a 4-byte field as a
+    /// signed `Int32` widened to `Int64` (matching upstream's own
+    /// `(long) ByteBuffer.getInt()` cast, which sign-extends), and
+    /// anything else -- in practice exactly 8 bytes -- falls through to
+    /// a plain `int64(_:)` read, mirroring upstream's own
+    /// `ByteBuffer.getLong()` fallback exactly (including the fact
+    /// that, like `asInteger(_:)`'s own `default:` branch, a length
+    /// that fits none of the named cases, such as 3 or 5 bytes, isn't
+    /// specially guarded here either -- confirmed upstream doesn't
+    /// guard it, so this doesn't either).
+    public func asLong(_ tag: UInt8) throws -> Int64 {
+        let b = try bytes(tag)
+        switch b.count {
+        case 1:
+            return Int64(b[0])
+        case 2:
+            return Int64(try int16(tag)) & 0xFFFF
+        case 4:
+            return Int64(try int32(tag))
+        default:
+            return try int64(tag)
+        }
+    }
+
     /// Mirrors Java's two-argument `getAsInteger(tag, def)` --
     /// confirmed by reading `HuaweiTLV.java` directly to be a
     /// genuinely *different* implementation from the single-argument
