@@ -199,6 +199,14 @@ public struct WorkoutTotalsResponse: Equatable {
     public let stepCount: Int32
     public let totalTime: Int32
     public let elevationGain: Int32?
+    /// Declared `byte` upstream — signed, range -128...127 — despite
+    /// representing a heart-rate peak in bpm, a quantity that
+    /// routinely exceeds 127 during real exercise. Confirmed from
+    /// source: `minHeartRatePeak`/`maxHeartRatePeak` are assigned
+    /// directly from `hrData[0]`/`hrData[1]` with no `& 0xFF` masking,
+    /// so a genuine peak above 127 would silently wrap negative on the
+    /// wire, not just in this port. Kept as `Int8` to match exactly;
+    /// not widened to hide what upstream itself would do.
     public let minHeartRatePeak: Int8
     public let maxHeartRatePeak: Int8
     public let workoutLoad: Int32
