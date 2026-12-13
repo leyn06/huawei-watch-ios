@@ -533,6 +533,16 @@ Deux points plus mineurs méritent d'être consignés : la lecture protégée de
 
 Aucun fichier de test JUnit de l'amont n'existe pour l'une ou l'autre classe ; les vecteurs de test ont été calculés à la main (les deux payloads ne sont qu'un seul élément TLV) — voir `FindPhonePacketsTests.swift`.
 
+### 30. LocaleConfig : un service uniquement téléphone → montre, et l'enum suggéré par l'amont lui-même enfin ajouté
+
+`LocaleConfig.java` (service `0x0C`) est maintenant porté dans `Sources/AntipodeProtocol/LocaleConfigPackets.swift` — régler ensemble la locale et le système de mesure de la montre, et régler séparément son unité d'affichage de température. Les deux requêtes sont uniquement téléphone → montre ; aucune classe Response n'existe pour l'une ou l'autre en amont. Un écart de tags `0x02`-`0x04` confirmé présent dans la source entre les deux ids de commande (`0x01`, `0x05`) — pas une omission ici.
+
+Un petit écart délibéré par rapport à une transcription littérale : `MeasurementSystem` de l'amont est une simple paire de constantes `byte` (`metric = 0x00`, `imperial = 0x01`) avec son propre commentaire « // TODO: enum? ». Ce portage en fait un véritable enum Swift à valeur brute, `LocaleConfigMeasurementSystem` — l'encodage sur le fil est inchangé, et c'est l'amont lui-même qui suggérait ce changement plutôt que ce portage qui l'inventerait sans y être invité.
+
+Le paramètre `locale` de `SetLanguageSetting` est le propre `byte[]` brut de l'amont, pas une `String` — conservé ici aussi comme `[UInt8]` plutôt que de deviner un encodage et de passer par une `String` Swift ; l'amont n'indique jamais l'encodage (un identifiant de locale ASCII comme `"en_US"` est la lecture plausible depuis le contexte, pas un fait confirmé). Le paramètre `isFahrenheit` de `SetTemperatureUnitSetting` est déclaré `byte` en amont malgré son nom à consonance booléenne — conservé comme `UInt8` brut plutôt qu'élargi en `Bool` Swift, pour correspondre au choix de l'amont lui-même de ne pas le faire.
+
+Aucun fichier de test JUnit de l'amont n'existe non plus pour `LocaleConfig.java` ; les vecteurs de test ont été calculés à la main — voir `LocaleConfigPacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

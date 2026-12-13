@@ -533,6 +533,16 @@ Two smaller things worth recording: `FindPhone.Response`'s guarded read of its o
 
 No upstream JUnit test file exists for either class; test vectors were computed by hand (both payloads are a single TLV element) — see `FindPhonePacketsTests.swift`.
 
+### 30. LocaleConfig: a phone -> watch-only service, and upstream's own suggested enum finally added
+
+`LocaleConfig.java` (service `0x0C`) is now ported in `Sources/AntipodeProtocol/LocaleConfigPackets.swift` — setting the watch's locale and measurement system together, and setting its temperature display unit separately. Both requests are phone -> watch only; no Response class exists for either upstream. Tag gap `0x02`-`0x04` confirmed present in the source between the two command ids (`0x01`, `0x05`) — not an omission here.
+
+One small deviation from literal transcription, deliberately: upstream's `MeasurementSystem` is a plain pair of `byte` constants (`metric = 0x00`, `imperial = 0x01`) with its own `// TODO: enum?` comment. This port turns it into a proper Swift raw-value enum, `LocaleConfigMeasurementSystem` — the wire encoding is unchanged, and upstream suggested the change itself rather than this port inventing one unprompted.
+
+`SetLanguageSetting`'s `locale` parameter is upstream's own raw `byte[]`, not a `String` — kept as `[UInt8]` here too rather than guessing an encoding and converting through a Swift `String`; upstream never states the encoding (an ASCII locale identifier like `"en_US"` is the plausible read from context, not a confirmed fact). `SetTemperatureUnitSetting`'s `isFahrenheit` parameter is declared `byte` upstream despite the boolean-sounding name — kept as a raw `UInt8` rather than widened into a Swift `Bool`, matching upstream's own choice not to.
+
+No upstream JUnit test file exists for `LocaleConfig.java` either; test vectors were computed by hand — see `LocaleConfigPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

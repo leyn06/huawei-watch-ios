@@ -515,3 +515,12 @@ public enum DisconnectNotificationOrFindPhoneCommand: UInt8 {
     case findPhoneStop = 0x02
     case disconnectNotificationSetting = 0x03
 }
+
+/// Commands within the LocaleConfig service (`0x0C`). Tag gap `0x02`-
+/// `0x04` confirmed present in the source between `setLanguageSetting`
+/// and `setTemperatureUnitSetting` — not an omission here. See
+/// `LocaleConfigPackets.swift`.
+public enum LocaleConfigCommand: UInt8 {
+    case setLanguageSetting = 0x01
+    case setTemperatureUnitSetting = 0x05
+}

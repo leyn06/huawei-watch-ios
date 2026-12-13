@@ -41,6 +41,14 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             "disconnectNotificationOrFindPhone.disconnectNotificationSetting"
         )
         XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x0C, commandId: 0x01),
+            "localeConfig.setLanguageSetting"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x0C, commandId: 0x05),
+            "localeConfig.setTemperatureUnitSetting"
+        )
+        XCTAssertEqual(
             HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x03),
             "fitnessData.fitnessTotals"
         )
