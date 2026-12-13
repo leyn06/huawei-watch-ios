@@ -49,6 +49,10 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             "localeConfig.setTemperatureUnitSetting"
         )
         XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x26, commandId: 0x02),
+            "workMode.switchStatus"
+        )
+        XCTAssertEqual(
             HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x03),
             "fitnessData.fitnessTotals"
         )

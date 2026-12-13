@@ -543,6 +543,36 @@ One small deviation from literal transcription, deliberately: upstream's `Measur
 
 No upstream JUnit test file exists for `LocaleConfig.java` either; test vectors were computed by hand — see `LocaleConfigPacketsTests.swift`.
 
+### 31. WorkMode: a single live flag, and two upstream stub classes deliberately left unported
+
+`WorkMode.java` (service `0x26`) is now ported in `Sources/AntipodeProtocol/WorkModePackets.swift`. It's the smallest upstream file ported so far (57 lines), and at the time this port was written it contains exactly one live, compiled class: `SwitchStatusRequest` (command `0x02`, phone -> watch, a single boolean flag toggling "automatic work mode" — upstream gives no further context on what the watch does with it, and none is guessed here).
+
+The rest of the file is two entirely commented-out class stubs:
+
+```java
+/*
+ * public static class ModeStatus {
+ *     public static final byte id = 0x01;
+ *     public static final int autoDetectMode  = 0x01;
+ *     public static final int footWear  = 0x02;
+ * }
+ */
+
+/*
+ * public static class FootWear {
+ *     public static final byte id = 0x03;
+ *     public static final int AutoDetectMode  = 0x01;
+ *     public static final int FootWear  = 0x02;
+ * }
+ */
+```
+
+Neither block has ever been compiled — no `extends HuaweiPacket`, no constructor, no parsing or serialization logic, nothing. They read as leftover scaffolding or a note-to-self from upstream's own author rather than a protocol upstream ever actually committed to. Per this project's own rule against guessing an unconfirmed protocol id/name into the codebase, this port deliberately does not invent `WorkModeModeStatus...` or `WorkModeFootWear...` types for ids `0x01`/`0x03` — `WorkModeCommand` in `Commands.swift` has only the one real case, `switchStatus = 0x02`, with a doc comment explaining the gap so a reader cross-referencing the Java source isn't surprised by it.
+
+One more small thing worth recording: `SwitchStatusRequest` itself declares a `setStatus = 0x01` constant that its own constructor never references — the single TLV write goes straight to the literal tag `0x01` instead of to `setStatus`. Confirmed by reading the full file directly; not a porting omission. Kept as a matching, equally-unused Swift constant for faithfulness.
+
+No upstream JUnit test file exists for `WorkMode.java` either; test vectors were computed by hand (the one payload is a single boolean TLV element) — see `WorkModePacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

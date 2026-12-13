@@ -543,6 +543,36 @@ Le paramètre `locale` de `SetLanguageSetting` est le propre `byte[]` brut de l'
 
 Aucun fichier de test JUnit de l'amont n'existe non plus pour `LocaleConfig.java` ; les vecteurs de test ont été calculés à la main — voir `LocaleConfigPacketsTests.swift`.
 
+### 31. WorkMode : un seul indicateur vivant, et deux stubs amont délibérément non portés
+
+`WorkMode.java` (service `0x26`) est maintenant porté dans `Sources/AntipodeProtocol/WorkModePackets.swift`. C'est le plus petit fichier amont porté jusqu'ici (57 lignes), et au moment où ce portage a été écrit, il ne contient qu'une seule classe vivante et compilée : `SwitchStatusRequest` (commande `0x02`, téléphone → montre, un unique indicateur booléen activant le « mode de travail automatique » — l'amont ne donne aucun contexte supplémentaire sur ce que la montre en fait, et rien n'est deviné ici).
+
+Le reste du fichier est constitué de deux stubs de classe entièrement mis en commentaire :
+
+```java
+/*
+ * public static class ModeStatus {
+ *     public static final byte id = 0x01;
+ *     public static final int autoDetectMode  = 0x01;
+ *     public static final int footWear  = 0x02;
+ * }
+ */
+
+/*
+ * public static class FootWear {
+ *     public static final byte id = 0x03;
+ *     public static final int AutoDetectMode  = 0x01;
+ *     public static final int FootWear  = 0x02;
+ * }
+ */
+```
+
+Aucun de ces deux blocs n'a jamais été compilé — pas de `extends HuaweiPacket`, pas de constructeur, aucune logique d'analyse ou de sérialisation, rien. Ils se lisent comme un échafaudage résiduel ou une note à soi-même de l'auteur de l'amont, plutôt que comme un protocole auquel l'amont se serait réellement engagé. Conformément à la règle de ce projet contre le fait de deviner un id/nom de protocole non confirmé dans le code, ce portage n'invente délibérément pas de types `WorkModeModeStatus...` ou `WorkModeFootWear...` pour les ids `0x01`/`0x03` — `WorkModeCommand` dans `Commands.swift` n'a qu'un seul cas réel, `switchStatus = 0x02`, avec un commentaire de documentation expliquant cet écart afin qu'un lecteur comparant avec la source Java ne soit pas surpris.
+
+Une dernière petite chose à noter : `SwitchStatusRequest` lui-même déclare une constante `setStatus = 0x01` que son propre constructeur ne référence jamais — l'unique écriture TLV va directement au tag littéral `0x01` plutôt qu'à `setStatus`. Confirmé en lisant directement le fichier complet ; ce n'est pas une omission de portage. Conservée comme une constante Swift tout aussi inutilisée, pour rester fidèle.
+
+Aucun fichier de test JUnit de l'amont n'existe non plus pour `WorkMode.java` ; les vecteurs de test ont été calculés à la main (le seul payload est un unique élément TLV booléen) — voir `WorkModePacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

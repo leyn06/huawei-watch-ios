@@ -524,3 +524,13 @@ public enum LocaleConfigCommand: UInt8 {
     case setLanguageSetting = 0x01
     case setTemperatureUnitSetting = 0x05
 }
+
+/// Commands within the WorkMode service (`0x26`). Only `switchStatus`
+/// (`0x02`) is live, compiled Java upstream. Ids `0x01` ("ModeStatus")
+/// and `0x03` ("FootWear") exist only as commented-out class stubs in
+/// `WorkMode.java` — never implemented, never compiled — so they get
+/// no case here; adding one would be guessing a protocol upstream's
+/// own author never committed to. See `WorkModePackets.swift`.
+public enum WorkModeCommand: UInt8 {
+    case switchStatus = 0x02
+}
