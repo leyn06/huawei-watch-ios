@@ -25,6 +25,14 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             "workout.workoutTotals"
         )
         XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x17, commandId: 0x0A),
+            "workout.workoutData"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x17, commandId: 0x17),
+            "workout.notifyHeartRate"
+        )
+        XCTAssertEqual(
             HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x03),
             "fitnessData.fitnessTotals"
         )

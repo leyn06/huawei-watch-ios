@@ -356,12 +356,25 @@ public enum GpsAndTimeCommand: UInt8 {
 }
 
 /// Commands within the Workout service (0x17).
+///
+/// Resolved: an earlier version of this enum's comment claimed that
+/// `WorkoutData`/`WorkoutPace`/`WorkoutSwimSegments`/`NotifyHeartRate`
+/// "don't carry their own distinct id constants upstream beyond the
+/// service id." Having since read `Workout.java` directly (see
+/// `WorkoutPackets.swift`), that was wrong: every one of them declares
+/// its own `id` constant exactly like `WorkoutCount`/`WorkoutTotals` —
+/// corrected below, with the remaining four ids this enum was missing
+/// (`WorkoutSpO2`/`WorkoutCapability`/`WorkoutSections` included).
 public enum WorkoutCommand: UInt8 {
     case workoutCount = 0x07
     case workoutTotals = 0x08
-    // WorkoutData / WorkoutPace / WorkoutSwimSegments / NotifyHeartRate
-    // don't carry their own distinct id constants upstream beyond the
-    // service id — see Workout.java directly when implementing.
+    case workoutData = 0x0A
+    case workoutPace = 0x0C
+    case workoutSwimSegments = 0x0E
+    case workoutSpO2 = 0x14
+    case workoutCapability = 0x15
+    case workoutSections = 0x16
+    case notifyHeartRate = 0x17
 }
 
 /// Commands within the MusicControl service (0x25).
