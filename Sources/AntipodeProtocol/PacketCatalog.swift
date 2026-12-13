@@ -88,9 +88,11 @@ public enum HuaweiPacketCatalog {
             return LocaleConfigCommand(rawValue: commandId).map(describe)
         case .workMode:
             return WorkModeCommand(rawValue: commandId).map(describe)
-        case .menstrual, .p2p:
-            // These services are catalogued by name (Commands.swift) but
-            // don't have a per-command enum yet — nothing guessed here.
+        case .menstrual:
+            return MenstrualCommand(rawValue: commandId).map(describe)
+        case .p2p:
+            // This service is catalogued by name (Commands.swift) but
+            // doesn't have a per-command enum yet — nothing guessed here.
             return nil
         }
     }
@@ -123,4 +125,5 @@ public enum HuaweiPacketCatalog {
     private static func describe(_ command: DisconnectNotificationOrFindPhoneCommand) -> String { String(describing: command) }
     private static func describe(_ command: LocaleConfigCommand) -> String { String(describing: command) }
     private static func describe(_ command: WorkModeCommand) -> String { String(describing: command) }
+    private static func describe(_ command: MenstrualCommand) -> String { String(describing: command) }
 }

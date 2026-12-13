@@ -53,6 +53,14 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             "workMode.switchStatus"
         )
         XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x32, commandId: 0x02),
+            "menstrual.modifyTime"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x32, commandId: 0x05),
+            "menstrual.capability"
+        )
+        XCTAssertEqual(
             HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x03),
             "fitnessData.fitnessTotals"
         )

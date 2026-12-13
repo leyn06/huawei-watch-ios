@@ -79,6 +79,7 @@ public enum HuaweiService: UInt8 {
     /// boost, in-ear detection, "better audio quality"). See
     /// `EarphonesCommand`.
     case earphones = 0x2B
+    /// See `MenstrualCommand` and `MenstrualPackets.swift`.
     case menstrual = 0x32
     case p2p = 0x34
     /// Satellite ephemeris data for a faster GPS fix. **Resolved
@@ -533,4 +534,19 @@ public enum LocaleConfigCommand: UInt8 {
 /// own author never committed to. See `WorkModePackets.swift`.
 public enum WorkModeCommand: UInt8 {
     case switchStatus = 0x02
+}
+
+/// Commands within the Menstrual service (`0x32`). Upstream declares
+/// only these two command ids; nothing else lives in `Menstrual.java`.
+/// See `MenstrualPackets.swift`.
+public enum MenstrualCommand: UInt8 {
+    /// `Menstrual.ModifyTime` upstream (phone -> watch request, watch
+    /// -> phone response). The response's own `parseTlv()` is a
+    /// no-op — upstream's own comment on it is literally "Do not know
+    /// data yet" — so, per the same precedent as `HuaweiService
+    /// .activityType` above, no dedicated Swift response type exists
+    /// for it here; this project has no confirmed information on
+    /// what, if anything, it carries.
+    case modifyTime = 0x02
+    case capability = 0x05
 }

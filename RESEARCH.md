@@ -573,6 +573,32 @@ One more small thing worth recording: `SwitchStatusRequest` itself declares a `s
 
 No upstream JUnit test file exists for `WorkMode.java` either; test vectors were computed by hand (the one payload is a single boolean TLV element) — see `WorkModePacketsTests.swift`.
 
+### 32. Menstrual: an unparsed response, a discarded error-code value, and an unexplained magic result code
+
+`Menstrual.java` (service `0x32`) is now ported in `Sources/AntipodeProtocol/MenstrualPackets.swift`. Upstream declares exactly two command ids and nothing else: `ModifyTime` (`0x02`, with both a `Request` and a `Response`) and `CapabilityRequest` (`0x05`, request-only).
+
+`ModifyTime.Response` has no ported Swift counterpart. Upstream's own `parseTlv()` override for it is, word for word, this and nothing else:
+
+```java
+@Override
+public void parseTlv() throws ParseException {
+    // Do not know data yet
+}
+```
+
+That's the whole method — upstream itself hasn't reverse-engineered what this response carries. The same situation already came up for `ActivityType.Response` in an earlier session (see `Commands.swift`'s doc comment on `HuaweiService.activityType`), and the same resolution applies here: no Swift type is invented for data nobody, upstream included, has confirmed the shape of.
+
+`ModifyTime.Request` is more interesting. Its constructor takes `(ParamsProvider paramsProvider, int errorCode, long time)`, but only ever checks whether `errorCode == 0` — the actual nonzero value a caller passes is read once for that comparison and then discarded entirely:
+
+- `errorCode == 0`: writes `time` (a Java `long` — an 8-byte big-endian value in this port) to tag `0x01`.
+- any other `errorCode`: writes the literal `(int) 0x249F1` (150001 decimal) as a 4-byte value to tag `0x7F` — this project's shared, cross-service result-code tag (`huaweiResultCodeTag` in `ResultCode.swift`) — regardless of which nonzero value was actually passed in.
+
+`0x249F1` doesn't match either "success" value `ResultCode.swift` already has on record (`0x186A0`, or Weather's own `+3` variant `0x186A3`), so this reads as a genuine, distinct *error* code this request sends to the watch on failure, not a success value reused by coincidence — and it's the first confirmed case in this project of the `0x7F` tag being written by a phone -> watch request rather than only read back from a watch -> phone response. Transcribed exactly, including the discarded-parameter quirk, rather than "cleaned up" into a cleaner two-case enum.
+
+`CapabilityRequest` hardcodes its one field to `(byte) 0x02` with no explanation and no constructor parameter exposing it — the same unexplained-hardcoded-byte shape already seen in `WeatherStartRequest`, kept here the same way, as a fixed zero-argument payload.
+
+No upstream JUnit test file exists for `Menstrual.java` either; test vectors were computed independently with a Python TLV encoder — see `MenstrualPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**
