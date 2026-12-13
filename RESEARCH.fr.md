@@ -523,6 +523,16 @@ Quelques points qui méritent d'être consignés à part :
 
 Aucun fichier de test JUnit de l'amont n'existe pour `Workout.java` non plus ; les vecteurs de test ont été calculés indépendamment avec un encodeur TLV Python, y compris des tableaux d'octets d'en-tête/échantillon construits à la main pour l'analyse binaire brute de `WorkoutData.Response` (pas basée sur des tags TLV), couvrant les trois points de levée de la validation de longueur et le comportement de valeur par défaut d'`isAWDevice` — voir `WorkoutPacketsTests.swift`.
 
+### 29. FindPhone et DisconnectNotification : une note « à confirmer » signalée précédemment, maintenant résolue
+
+`FindPhone.java` et `DisconnectNotification.java` (déclarant tous deux l'id de service `0x0B`) sont maintenant portés ensemble dans `Sources/AntipodeProtocol/FindPhonePackets.swift`, regroupés dans un seul fichier précisément parce qu'ils partagent ce même octet de service — un découpage par fichier source Java plutôt que par service aurait laissé la documentation de ce service coupée en deux sans bonne raison.
+
+Le cas `HuaweiService.disconnectNotificationOrFindPhone` de `Commands.swift` portait auparavant un commentaire notant que les deux classes « sont vraisemblablement distinguées par leur id de commande plutôt que par l'id de service » et que cela « reste à confirmer avant de s'y fier. » Après lecture directe des deux fichiers, c'est maintenant confirmé et non plus seulement vraisemblable : `FindPhone` possède les ids de commande `0x01` (`Response`, montre → téléphone, indique si « find phone » sonne actuellement) et `0x02` (`StopRequest`, téléphone → montre) ; `DisconnectNotification` possède `0x03` (`DisconnectNotificationSetting.Request`, téléphone → montre, un simple indicateur on/off pour savoir si la montre doit notifier l'utilisateur quand elle perd sa connexion Bluetooth avec le téléphone) — aucun chevauchement entre les ids de commande propres aux deux classes. Le commentaire de documentation du service est corrigé sur place pour le dire, et un nouvel enum `DisconnectNotificationOrFindPhoneCommand` (plus son câblage dans `PacketCatalog.swift`) catalogue maintenant les trois.
+
+Deux points plus mineurs méritent d'être consignés : la lecture protégée de l'unique tag de `FindPhone.Response` porte le commentaire de l'amont lui-même, conservé ici, selon lequel une réponse dépourvue de ce tag n'est pas une erreur d'analyse — elle est traitée de la même façon qu'un « stop » explicite (`start = false`). Et `DisconnectNotification.java` porte encore lui-même un `// TODO:` de l'amont se demandant si cette classe devrait gérer davantage de choses qu'actuellement — consigné plutôt qu'agi, puisque rien d'autre dans la source ne vient l'étayer pour l'instant.
+
+Aucun fichier de test JUnit de l'amont n'existe pour l'une ou l'autre classe ; les vecteurs de test ont été calculés à la main (les deux payloads ne sont qu'un seul élément TLV) — voir `FindPhonePacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

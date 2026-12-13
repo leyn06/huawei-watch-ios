@@ -33,6 +33,14 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             "workout.notifyHeartRate"
         )
         XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x0B, commandId: 0x02),
+            "disconnectNotificationOrFindPhone.findPhoneStop"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x0B, commandId: 0x03),
+            "disconnectNotificationOrFindPhone.disconnectNotificationSetting"
+        )
+        XCTAssertEqual(
             HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x03),
             "fitnessData.fitnessTotals"
         )

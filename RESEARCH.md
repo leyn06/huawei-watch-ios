@@ -523,6 +523,16 @@ A few things worth recording on their own:
 
 No upstream JUnit test file exists for `Workout.java` either; test vectors were computed independently with a Python TLV encoder, including hand-constructed header/sample byte arrays for `WorkoutData.Response`'s raw binary parsing (not TLV-tag-based), covering all three of its length-validation throw sites and the `isAWDevice` defaulting behavior — see `WorkoutPacketsTests.swift`.
 
+### 29. FindPhone and DisconnectNotification: a previously-flagged "needs confirming" note, resolved
+
+`FindPhone.java` and `DisconnectNotification.java` (both declaring service id `0x0B`) are now ported together in `Sources/AntipodeProtocol/FindPhonePackets.swift`, kept in one file specifically because they share that one service byte — a file split by Java source file, rather than by service, would have left this service's documentation split in half for no good reason.
+
+`Commands.swift`'s `HuaweiService.disconnectNotificationOrFindPhone` case previously carried a comment noting the two classes "are presumably told apart by their command id rather than the service id" and that this "needs confirming before relying on it." Having now read both files directly, this is confirmed and no longer presumed: `FindPhone` owns command ids `0x01` (`Response`, watch -> phone, reports whether "find phone" is currently ringing) and `0x02` (`StopRequest`, phone -> watch); `DisconnectNotification` owns `0x03` (`DisconnectNotificationSetting.Request`, phone -> watch, a single on/off flag for whether the watch should notify the user when it loses its Bluetooth connection to the phone) — no overlap between the two classes' own command ids. The service's doc comment is corrected in place to say so, and a new `DisconnectNotificationOrFindPhoneCommand` enum (plus its `PacketCatalog.swift` wiring) now catalogues all three.
+
+Two smaller things worth recording: `FindPhone.Response`'s guarded read of its one tag carries upstream's own comment, preserved here, that a response missing that tag entirely isn't a parse error — it's treated the same as an explicit "stop" (`start = false`). And `DisconnectNotification.java` itself still carries an upstream `// TODO:` wondering whether this class should handle more than it currently does — recorded rather than acted on, since nothing else in the source backs it up yet.
+
+No upstream JUnit test file exists for either class; test vectors were computed by hand (both payloads are a single TLV element) — see `FindPhonePacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

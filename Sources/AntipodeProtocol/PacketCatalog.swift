@@ -82,8 +82,9 @@ public enum HuaweiPacketCatalog {
             return FileUploadCommand(rawValue: commandId).map(describe)
         case .earphones:
             return EarphonesCommand(rawValue: commandId).map(describe)
-        case .disconnectNotificationOrFindPhone, .localeConfig,
-             .workMode, .menstrual, .p2p:
+        case .disconnectNotificationOrFindPhone:
+            return DisconnectNotificationOrFindPhoneCommand(rawValue: commandId).map(describe)
+        case .localeConfig, .workMode, .menstrual, .p2p:
             // These services are catalogued by name (Commands.swift) but
             // don't have a per-command enum yet — nothing guessed here.
             return nil
@@ -115,4 +116,5 @@ public enum HuaweiPacketCatalog {
     private static func describe(_ command: FileUploadCommand) -> String { String(describing: command) }
     private static func describe(_ command: EarphonesCommand) -> String { String(describing: command) }
     private static func describe(_ command: OTACommand) -> String { String(describing: command) }
+    private static func describe(_ command: DisconnectNotificationOrFindPhoneCommand) -> String { String(describing: command) }
 }

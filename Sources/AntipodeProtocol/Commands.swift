@@ -46,10 +46,14 @@ public enum HuaweiService: UInt8 {
     case ota = 0x09
     /// DisconnectNotification and FindPhone share this same service byte
     /// (0x0B) upstream — both `DisconnectNotification.java` and
-    /// `FindPhone.java` declare `id = 0x0b`. They are presumably told
-    /// apart by their command id rather than the service id; this is
-    /// transcribed as-is from upstream rather than guessed at, and
-    /// needs confirming before relying on it.
+    /// `FindPhone.java` declare `id = 0x0b`. **Resolved**: having now
+    /// read both files directly, they're told apart by command id, not
+    /// guessed — `FindPhone` uses `0x01` (its watch -> phone `Response`)
+    /// and `0x02` (`StopRequest`), `DisconnectNotification` uses `0x03`
+    /// (`DisconnectNotificationSetting.Request`); no overlap between the
+    /// two classes' own command ids. See
+    /// `DisconnectNotificationOrFindPhoneCommand` and
+    /// `FindPhonePackets.swift`.
     case disconnectNotificationOrFindPhone = 0x0B
     /// File downloading (watch -> phone): debug files, sleep, GPS, and
     /// RRI/SQI files. Upstream's own class, `FileDownloadService0A.java`,
@@ -500,4 +504,14 @@ public enum OTACommand: UInt8 {
     case getMode = 0x13
     case setChangeLog = 0x14
     case getChangeLog = 0x15
+}
+
+/// Commands within the shared `disconnectNotificationOrFindPhone`
+/// service (`0x0B`) — see that case's doc comment above for how
+/// `DisconnectNotification.java` and `FindPhone.java` are told apart
+/// despite sharing a service id. See `FindPhonePackets.swift`.
+public enum DisconnectNotificationOrFindPhoneCommand: UInt8 {
+    case findPhoneResponse = 0x01
+    case findPhoneStop = 0x02
+    case disconnectNotificationSetting = 0x03
 }
