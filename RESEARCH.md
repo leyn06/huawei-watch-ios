@@ -599,6 +599,50 @@ That's the whole method — upstream itself hasn't reverse-engineered what this 
 
 No upstream JUnit test file exists for `Menstrual.java` either; test vectors were computed independently with a Python TLV encoder — see `MenstrualPacketsTests.swift`.
 
+### 33. HrRriTest: a second confirmed no-op response, and a watch-initiated-only data command
+
+`HrRriTest.java` (service `0x19`) is now ported in `Sources/AntipodeProtocol/HrRriTestPackets.swift`. It declares two command ids: `OpenOrClose` (`0x01`, request+response) and `RriData` (`0x05`, response only).
+
+`OpenOrClose.Response`'s own `parseTlv()` override is a completely empty method body — not even a comment, unlike `Menstrual.ModifyTime.Response`'s "Do not know data yet". Same resolution as before: no Swift type invented for it.
+
+`RriData` has no matching request class anywhere in the source — only a `Response`, reading a container at tag `0x82` that holds zero or more repeated sub-containers at tag `0x83`, each a `{ rri: short (tag 0x04), sqi: byte (tag 0x05) }` pair. Both per-sample reads are unguarded upstream, so both throw here on a missing tag rather than defaulting. With no request to correlate it against, this project's best guess is that the watch pushes this unprompted once a capture opened by `OpenOrClose` produces results — not confirmed, flagged as a guess about *flow*, not about the wire format itself.
+
+No upstream JUnit test file exists for `HrRriTest.java` either; test vectors were computed independently with a Python TLV encoder — see `HrRriTestPacketsTests.swift`.
+
+### 34. Stress: an all-or-nothing field group, and a dead-but-byte-identical commented-out encoding
+
+`Stress.java` (service `0x20`) is now ported in `Sources/AntipodeProtocol/StressPackets.swift`. It declares one command id, `AutomaticStress` (`0x09`), a phone -> watch push describing one automatic stress-detection result.
+
+Upstream's constructor always writes `status` (tag `0x01`). It only writes the other three fields — `score` (tag `0x02`), a 12-value float "feature" vector packed as 48 raw bytes (tag `0x03`), and `time` (tag `0x04`) — when a `feature` list is passed that is both non-null and has exactly 12 elements. Any other `feature` argument (null, empty, 11 elements, 13 elements, ...) drops `score` and `time` too, not just `feature` — confirmed from source, transcribed exactly as a single all-or-nothing group rather than three independently optional fields.
+
+The float-packing loop itself carries one leftover commented-out line:
+
+```java
+ByteBuffer feat = ByteBuffer.allocate(12 * 4);
+for (Float f: feature) {
+    feat.putFloat(f);
+    //feat.putInt(Float.floatToIntBits(f));
+}
+```
+
+`Float.floatToIntBits(f)` returns the exact IEEE-754 bit pattern that `putFloat` itself already writes; `ByteBuffer.putInt` of that same value, at the same (default big-endian) byte order, would produce byte-for-byte identical output to the `putFloat` call directly above it. This isn't an abandoned, functionally different encoding path — it looks like a leftover from an earlier draft that happened to collapse to the same bytes, kept here as a documentation note rather than a behavioral concern. This port mirrors `putFloat`'s big-endian bit-pattern encoding with a small file-local helper (`bigEndianFloatBytes`), since `HuaweiTLV` itself has no `put(_:Float)` overload and none of its other call sites need one.
+
+No upstream JUnit test file exists for `Stress.java` either; test vectors were computed independently with a Python TLV encoder — see `StressPacketsTests.swift`.
+
+### 35. ECG: a minimal one-field capture toggle
+
+`ECG.java` (service `0x23`) is now ported in `Sources/AntipodeProtocol/ECGPackets.swift`. It declares one command id, `SetECGOpen` (`0x10`): a phone -> watch request with a single opaque `state` byte, starting or stopping an ECG capture. Upstream gives no further documentation of what values `state` accepts; kept as a raw `UInt8` rather than guessing at an open/closed enum.
+
+No upstream JUnit test file exists for `ECG.java` either; test vectors were computed by hand — see `ECGPacketsTests.swift`.
+
+### 36. Breath: the one upstream file with no license header of its own
+
+`Breath.java` (service `0x2D`) is now ported in `Sources/AntipodeProtocol/BreathPackets.swift`. It declares one command id, `SleepBreath` (`0x01`): a phone -> watch request with a single opaque `type` byte, starting or stopping a guided-breathing session — the same shape as `ECG.SetECGOpen`, kept the same way.
+
+Worth recording for completeness: `Breath.java` is, at the time of this port, the only upstream file in this whole project that carries no AGPL license header or copyright notice at all — every other ported file opens with Gadgetbridge's standard header. This is a fact about the upstream file as found, not a statement about its actual license (which remains governed by the project's overall AGPLv3 licensing regardless of a missing per-file header), and this Swift port is licensed the same way as every other file in this project.
+
+No upstream JUnit test file exists for `Breath.java` either; test vectors were computed by hand — see `BreathPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

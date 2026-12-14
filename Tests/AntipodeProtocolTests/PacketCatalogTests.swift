@@ -61,6 +61,26 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             "menstrual.capability"
         )
         XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x19, commandId: 0x01),
+            "hrRriTest.openOrClose"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x19, commandId: 0x05),
+            "hrRriTest.rriData"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x20, commandId: 0x09),
+            "stress.automaticStress"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x23, commandId: 0x10),
+            "ecg.setECGOpen"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x2D, commandId: 0x01),
+            "breath.sleepBreath"
+        )
+        XCTAssertEqual(
             HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x03),
             "fitnessData.fitnessTotals"
         )

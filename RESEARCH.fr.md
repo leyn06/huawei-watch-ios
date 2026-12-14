@@ -599,6 +599,50 @@ C'est toute la méthode — l'amont lui-même n'a pas encore rétro-ingénié ce
 
 Aucun fichier de test JUnit de l'amont n'existe non plus pour `Menstrual.java` ; les vecteurs de test ont été calculés indépendamment avec un encodeur TLV Python — voir `MenstrualPacketsTests.swift`.
 
+### 33. HrRriTest : une deuxième réponse no-op confirmée, et une commande de données uniquement initiée par la montre
+
+`HrRriTest.java` (service `0x19`) est maintenant porté dans `Sources/AntipodeProtocol/HrRriTestPackets.swift`. Il déclare deux ids de commande : `OpenOrClose` (`0x01`, requête+réponse) et `RriData` (`0x05`, réponse uniquement).
+
+Le propre override `parseTlv()` de `OpenOrClose.Response` est un corps de méthode entièrement vide — pas même un commentaire, contrairement au « Do not know data yet » de `Menstrual.ModifyTime.Response`. Même résolution qu'avant : aucun type Swift n'est inventé pour elle.
+
+`RriData` n'a aucune classe de requête correspondante nulle part dans la source — seulement une `Response`, qui lit un conteneur au tag `0x82` contenant zéro ou plusieurs sous-conteneurs répétés au tag `0x83`, chacun une paire `{ rri: short (tag 0x04), sqi: byte (tag 0x05) }`. Les deux lectures par échantillon sont non protégées en amont, donc les deux lèvent ici une exception sur un tag manquant plutôt que de revenir à une valeur par défaut. Sans requête à laquelle la corréler, la meilleure hypothèse de ce projet est que la montre pousse ceci sans y être invitée une fois qu'une capture ouverte par `OpenOrClose` produit des résultats — non confirmé, signalé comme une hypothèse sur le *flux*, pas sur le format du fil lui-même.
+
+Aucun fichier de test JUnit de l'amont n'existe non plus pour `HrRriTest.java` ; les vecteurs de test ont été calculés indépendamment avec un encodeur TLV Python — voir `HrRriTestPacketsTests.swift`.
+
+### 34. Stress : un groupe de champs tout-ou-rien, et un encodage mis en commentaire mort mais produisant des octets identiques
+
+`Stress.java` (service `0x20`) est maintenant porté dans `Sources/AntipodeProtocol/StressPackets.swift`. Il déclare un id de commande, `AutomaticStress` (`0x09`), une poussée téléphone → montre décrivant un résultat de détection automatique du stress.
+
+Le constructeur de l'amont écrit toujours `status` (tag `0x01`). Il n'écrit les trois autres champs — `score` (tag `0x02`), un vecteur de 12 valeurs flottantes « feature » empaqueté en 48 octets bruts (tag `0x03`), et `time` (tag `0x04`) — que lorsqu'une liste `feature` est passée qui est à la fois non nulle et compte exactement 12 éléments. Tout autre argument `feature` (null, vide, 11 éléments, 13 éléments...) supprime aussi `score` et `time`, pas seulement `feature` — confirmé depuis la source, transcrit exactement comme un seul groupe tout-ou-rien plutôt que trois champs indépendamment optionnels.
+
+La boucle d'empaquetage des flottants elle-même porte une ligne mise en commentaire laissée de côté :
+
+```java
+ByteBuffer feat = ByteBuffer.allocate(12 * 4);
+for (Float f: feature) {
+    feat.putFloat(f);
+    //feat.putInt(Float.floatToIntBits(f));
+}
+```
+
+`Float.floatToIntBits(f)` renvoie exactement le motif de bits IEEE-754 que `putFloat` écrit déjà lui-même ; un `ByteBuffer.putInt` de cette même valeur, au même ordre d'octets (gros-boutien par défaut), produirait une sortie identique octet pour octet à l'appel `putFloat` juste au-dessus. Ce n'est pas un chemin d'encodage abandonné et fonctionnellement différent — cela ressemble à un reste d'une ébauche antérieure qui s'est trouvé se réduire aux mêmes octets, conservé ici comme une note de documentation plutôt qu'une préoccupation comportementale. Ce portage reflète l'encodage gros-boutien par motif de bits de `putFloat` avec un petit assistant local au fichier (`bigEndianFloatBytes`), puisque `HuaweiTLV` lui-même n'a pas de surcharge `put(_:Float)` et qu'aucun autre site d'appel n'en a besoin.
+
+Aucun fichier de test JUnit de l'amont n'existe non plus pour `Stress.java` ; les vecteurs de test ont été calculés indépendamment avec un encodeur TLV Python — voir `StressPacketsTests.swift`.
+
+### 35. ECG : un simple basculement de capture à un champ
+
+`ECG.java` (service `0x23`) est maintenant porté dans `Sources/AntipodeProtocol/ECGPackets.swift`. Il déclare un id de commande, `SetECGOpen` (`0x10`) : une requête téléphone → montre avec un unique octet opaque `state`, démarrant ou arrêtant une capture ECG. L'amont ne donne aucune documentation supplémentaire sur les valeurs que `state` accepte ; conservé comme `UInt8` brut plutôt que de deviner un enum ouvert/fermé.
+
+Aucun fichier de test JUnit de l'amont n'existe non plus pour `ECG.java` ; les vecteurs de test ont été calculés à la main — voir `ECGPacketsTests.swift`.
+
+### 36. Breath : le seul fichier amont sans son propre en-tête de licence
+
+`Breath.java` (service `0x2D`) est maintenant porté dans `Sources/AntipodeProtocol/BreathPackets.swift`. Il déclare un id de commande, `SleepBreath` (`0x01`) : une requête téléphone → montre avec un unique octet opaque `type`, démarrant ou arrêtant une session de respiration guidée — la même forme que `ECG.SetECGOpen`, conservée de la même façon.
+
+À noter pour être complet : `Breath.java` est, au moment de ce portage, le seul fichier amont de tout ce projet qui ne porte aucun en-tête de licence AGPL ni mention de copyright — tous les autres fichiers portés s'ouvrent avec l'en-tête standard de Gadgetbridge. C'est un fait concernant le fichier amont tel que trouvé, pas une déclaration sur sa licence réelle (qui reste régie par la licence AGPLv3 globale du projet, en-tête de fichier manquant ou non), et ce portage Swift est sous la même licence que tous les autres fichiers de ce projet.
+
+Aucun fichier de test JUnit de l'amont n'existe non plus pour `Breath.java` ; les vecteurs de test ont été calculés à la main — voir `BreathPacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

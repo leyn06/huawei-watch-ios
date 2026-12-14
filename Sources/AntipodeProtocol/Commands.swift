@@ -79,8 +79,24 @@ public enum HuaweiService: UInt8 {
     /// boost, in-ear detection, "better audio quality"). See
     /// `EarphonesCommand`.
     case earphones = 0x2B
+    /// A continuous heart-rate/RRI (R-R interval) capture session used
+    /// for research-grade measurements -- opening/closing the capture,
+    /// and the watch pushing back batches of RRI+SQI (signal-quality
+    /// index) samples. See `HrRriTestCommand` and `HrRriTestPackets
+    /// .swift`.
+    case hrRriTest = 0x19
+    /// A single automatic stress-detection push from the watch (a
+    /// status/score plus an optional 12-value feature vector). See
+    /// `StressCommand` and `StressPackets.swift`.
+    case stress = 0x20
+    /// ECG (electrocardiogram) capture session start/stop. See
+    /// `ECGCommand` and `ECGPackets.swift`.
+    case ecg = 0x23
     /// See `MenstrualCommand` and `MenstrualPackets.swift`.
     case menstrual = 0x32
+    /// Guided-breathing session control (a single phone -> watch
+    /// request). See `BreathCommand` and `BreathPackets.swift`.
+    case breath = 0x2D
     case p2p = 0x34
     /// Satellite ephemeris data for a faster GPS fix. **Resolved
     /// 2026-12-04** (was previously an unidentified service observed
@@ -549,4 +565,45 @@ public enum MenstrualCommand: UInt8 {
     /// what, if anything, it carries.
     case modifyTime = 0x02
     case capability = 0x05
+}
+
+/// Commands within the HrRriTest service (`0x19`). Upstream declares
+/// only these two command ids; nothing else lives in `HrRriTest.java`.
+/// See `HrRriTestPackets.swift`.
+public enum HrRriTestCommand: UInt8 {
+    /// `HrRriTest.OpenOrClose` upstream (phone -> watch request, watch
+    /// -> phone response). The response's own `parseTlv()` is a
+    /// no-op (an entirely empty method body, not even a comment) — so,
+    /// per the same precedent as `HuaweiService.activityType` and
+    /// `MenstrualCommand.modifyTime` above, no dedicated Swift
+    /// response type exists for it here.
+    case openOrClose = 0x01
+    /// `HrRriTest.RriData` upstream — watch -> phone only, no matching
+    /// request class exists in the source at all; presumably pushed
+    /// once a capture opened by `openOrClose` produces data.
+    case rriData = 0x05
+}
+
+/// Commands within the Stress service (`0x20`). Upstream declares
+/// only this one command id; nothing else lives in `Stress.java`.
+/// See `StressPackets.swift`.
+public enum StressCommand: UInt8 {
+    case automaticStress = 0x09
+}
+
+/// Commands within the ECG service (`0x23`). Upstream declares only
+/// this one command id; nothing else lives in `ECG.java`. See
+/// `ECGPackets.swift`.
+public enum ECGCommand: UInt8 {
+    case setECGOpen = 0x10
+}
+
+/// Commands within the Breath service (`0x2D`). Upstream declares
+/// only this one command id; nothing else lives in `Breath.java`
+/// (which, unlike every other file ported so far, carries no AGPL
+/// license header of its own — noted for completeness, not acted on;
+/// this project's own license still applies to this Swift port). See
+/// `BreathPackets.swift`.
+public enum BreathCommand: UInt8 {
+    case sleepBreath = 0x01
 }
