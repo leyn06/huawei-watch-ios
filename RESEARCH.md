@@ -643,6 +643,32 @@ Worth recording for completeness: `Breath.java` is, at the time of this port, th
 
 No upstream JUnit test file exists for `Breath.java` either; test vectors were computed by hand — see `BreathPacketsTests.swift`.
 
+### 37. EphemerisFileUpload: every id declared `int`, a documented-but-unused tag trio, and a uniquely self-reparsing response
+
+`EphemerisFileUpload.java` (service `0x1C`) is now ported in `Sources/AntipodeProtocol/EphemerisFileUploadPackets.swift`. It negotiates and carries the actual transfer of a GPS ephemeris/almanac file to the watch — presumably following on from `Ephemeris.java`'s own negotiation (`EphemerisPackets.swift`, service `0x1F`), though neither file names the other directly, so this project makes no confirmed claim about the link, only a plausible inference from each file's purpose.
+
+Every class in this file is watch-initiated: an `...IncomingRequest` is parsed here (watch -> phone), a `...Response` is built here (phone -> watch) — upstream's own naming, already seen the same way in `Ephemeris.java`, and kept as-is rather than relabeled to this project's more common Request-built/Response-parsed shape.
+
+Three findings worth recording:
+
+1. **Every id in this file is Java `int`, not `byte`** — the top-level service id and all six command ids alike. The same "int instead of byte" cosmetic quirk has come up three times before, each time scoped to one command id inside an otherwise byte-typed file (`MusicControl.UploadMusicFileInfo.id`, `Workout.WorkoutCapability.id`, `Workout.NotifyHeartRate.id`); this is the first time it's pervasive across an entire file, service id included. All values still fit comfortably in `UInt8`, so this port keeps its usual `UInt8` typing throughout rather than threading wider integer types through this one file for no behavioral difference.
+
+2. **`FileList.FileListIncomingRequest`'s parse comment documents five tags but reads two.** Upstream's own comment lists `0x1` (filenames), `0x2` (fileType), `0x3` (productId), `0x4` (issuerId), `0x5` (cardType) — but the method body only reads `0x2` and `0x3`. `0x1`/`0x4`/`0x5` are documented and never parsed, the same "wider comment than the code it sits above" pattern already seen elsewhere in this project (e.g. `Workout`'s dead bitmap branches), transcribed as shipped.
+
+3. **`UploadData.UploadDataResponse.parseTlv()` is unique across every file ported in this project so far.** Every other `parseTlv()` reads fields directly from an already-populated `this.tlv`, which this project's own architecture treats as the framing layer's (`Framing.swift`) responsibility to produce before TLV-level parsing even starts. This one instead re-parses the packet's own raw `payload` bytes from scratch, skipping the first two of them:
+
+   ```java
+   this.tlv = new HuaweiTLV();
+   this.tlv.parse(payload, 2, payload.length - 2);
+   this.responseCode = this.tlv.getInteger(0x7f);
+   ```
+
+   Nothing in this file explains the two-byte skip, and no shared base-class behavior explaining it is mirrored in this project. Rather than guessing at its meaning or folding raw-payload handling into this one TLV-service file, `UploadDataResponse.parse(_:)` keeps this project's normal calling convention (an already-parsed `HuaweiTLV` in, not raw bytes), and the two-byte skip itself is left as an explicit open question below for whichever layer eventually wires up this command's real framing.
+
+Two smaller, already-precedented things also appear here: `DataRequest.DataRequestIncomingRequest.bitmap` defaults to the nonzero sentinel `(byte) 0xff` (`-1` signed) rather than `0` like this file's other guarded defaults, kept exactly; and `DataRequest.DataRequestResponse` gates writing `filename`/`offset` on `responseCode` matching the bare literal decimal `100000`, confirmed to be exactly `HuaweiResultCode.success.rawValue` (`0x000186A0`) from `ResultCode.swift` — this port compares against that shared constant by name instead of repeating the magic number a second time.
+
+No upstream JUnit test file exists for `EphemerisFileUpload.java` either; test vectors were computed independently with a Python TLV encoder — see `EphemerisFileUploadPacketsTests.swift`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

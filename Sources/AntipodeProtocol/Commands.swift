@@ -116,6 +116,14 @@ public enum HuaweiService: UInt8 {
     /// unsure of the exact generational boundary; not resolved further
     /// here. See `FileDownload2CCommand`.
     case fileDownload2C = 0x2C
+    /// Negotiating and carrying a GPS ephemeris/almanac file transfer
+    /// to the watch, once `ephemeris` (`0x1F`) above has decided one
+    /// is needed. Every class here is watch-initiated: the watch
+    /// sends an "IncomingRequest", the phone answers with a
+    /// "Response" — upstream's own naming, kept as-is. See
+    /// `EphemerisFileUploadCommand` and `EphemerisFileUploadPackets
+    /// .swift`.
+    case ephemerisFileUpload = 0x1C
     /// A generic app-to-app data-sync channel between the phone and a
     /// watch-side app/service, identified by source/destination package
     /// names rather than this project's usual fixed command shapes. See
@@ -606,4 +614,18 @@ public enum ECGCommand: UInt8 {
 /// `BreathPackets.swift`.
 public enum BreathCommand: UInt8 {
     case sleepBreath = 0x01
+}
+
+/// Commands within the EphemerisFileUpload service (`0x1C`). Upstream
+/// declares all six of these ids as Java `int` rather than `byte` —
+/// see `EphemerisFileUploadPackets.swift`'s file header for why this
+/// project still types them `UInt8` throughout. See
+/// `EphemerisFileUploadPackets.swift`.
+public enum EphemerisFileUploadCommand: UInt8 {
+    case fileList = 0x01
+    case fileConsult = 0x02
+    case querySingleFileInfo = 0x03
+    case dataRequest = 0x04
+    case uploadData = 0x05
+    case uploadDone = 0x06
 }

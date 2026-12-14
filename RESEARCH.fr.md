@@ -643,6 +643,32 @@ Aucun fichier de test JUnit de l'amont n'existe non plus pour `ECG.java` ; les v
 
 Aucun fichier de test JUnit de l'amont n'existe non plus pour `Breath.java` ; les vecteurs de test ont été calculés à la main — voir `BreathPacketsTests.swift`.
 
+### 37. EphemerisFileUpload : tous les ids déclarés `int`, un trio de tags documentés mais inutilisés, et une réponse qui se ré-analyse elle-même de façon unique
+
+`EphemerisFileUpload.java` (service `0x1C`) est maintenant porté dans `Sources/AntipodeProtocol/EphemerisFileUploadPackets.swift`. Il négocie et transporte le transfert effectif d'un fichier d'éphémérides/almanach GPS vers la montre — vraisemblablement à la suite de la propre négociation de `Ephemeris.java` (`EphemerisPackets.swift`, service `0x1F`), bien qu'aucun des deux fichiers ne nomme directement l'autre, donc ce projet ne fait aucune affirmation confirmée sur ce lien, seulement une inférence plausible à partir du but de chaque fichier.
+
+Chaque classe de ce fichier est initiée par la montre : une `...IncomingRequest` est analysée ici (montre → téléphone), une `...Response` est construite ici (téléphone → montre) — le propre nommage de l'amont, déjà vu de la même façon dans `Ephemeris.java`, et conservé tel quel plutôt que renommé selon la forme plus courante de ce projet (Request construite/Response analysée).
+
+Trois constats à noter :
+
+1. **Tous les ids de ce fichier sont des `int` Java, pas des `byte`** — l'id de service de premier niveau et les six ids de commande tout autant. La même bizarrerie cosmétique « int au lieu de byte » s'était déjà présentée trois fois auparavant, à chaque fois limitée à un seul id de commande à l'intérieur d'un fichier par ailleurs typé en `byte` (`MusicControl.UploadMusicFileInfo.id`, `Workout.WorkoutCapability.id`, `Workout.NotifyHeartRate.id`) ; c'est la première fois qu'elle est généralisée à tout un fichier, id de service compris. Toutes les valeurs tiennent confortablement dans un `UInt8`, donc ce portage conserve son typage habituel `UInt8` partout plutôt que de faire transiter des types entiers plus larges dans ce seul fichier sans différence de comportement.
+
+2. **Le commentaire d'analyse de `FileList.FileListIncomingRequest` documente cinq tags mais n'en lit que deux.** Le propre commentaire de l'amont liste `0x1` (noms de fichiers), `0x2` (fileType), `0x3` (productId), `0x4` (issuerId), `0x5` (cardType) — mais le corps de la méthode ne lit que `0x2` et `0x3`. `0x1`/`0x4`/`0x5` sont documentés et jamais analysés, le même motif « commentaire plus large que le code qu'il surplombe » déjà vu ailleurs dans ce projet (par ex. les branches de bitmap mortes de `Workout`), transcrit tel que livré.
+
+3. **Le `parseTlv()` de `UploadData.UploadDataResponse` est unique parmi tous les fichiers portés dans ce projet jusqu'ici.** Chaque autre `parseTlv()` lit ses champs directement depuis un `this.tlv` déjà peuplé, ce que l'architecture propre de ce projet traite comme la responsabilité de la couche de framing (`Framing.swift`) à assurer avant même que l'analyse au niveau TLV ne commence. Celui-ci ré-analyse au contraire les octets bruts du `payload` du paquet depuis le début, en sautant les deux premiers :
+
+   ```java
+   this.tlv = new HuaweiTLV();
+   this.tlv.parse(payload, 2, payload.length - 2);
+   this.responseCode = this.tlv.getInteger(0x7f);
+   ```
+
+   Rien dans ce fichier n'explique ce saut de deux octets, et aucun comportement de classe de base partagée qui l'expliquerait n'est reflété dans ce projet. Plutôt que de deviner sa signification ou de faire entrer la gestion du payload brut dans ce seul fichier de service TLV, `UploadDataResponse.parse(_:)` conserve la convention d'appel habituelle de ce projet (un `HuaweiTLV` déjà analysé en entrée, pas des octets bruts), et le saut de deux octets lui-même est laissé comme une question ouverte explicite ci-dessous pour la couche qui, un jour, câblera le vrai framing de cette commande.
+
+Deux choses plus petites et déjà rencontrées apparaissent aussi ici : `DataRequest.DataRequestIncomingRequest.bitmap` a par défaut la sentinelle non nulle `(byte) 0xff` (`-1` signé) plutôt que `0` comme les autres valeurs par défaut protégées de ce fichier, conservée telle quelle ; et `DataRequest.DataRequestResponse` ne conditionne l'écriture de `filename`/`offset` que si `responseCode` correspond au littéral décimal brut `100000`, confirmé comme étant exactement `HuaweiResultCode.success.rawValue` (`0x000186A0`) depuis `ResultCode.swift` — ce portage compare contre cette constante partagée par son nom plutôt que de répéter le nombre magique une seconde fois.
+
+Aucun fichier de test JUnit de l'amont n'existe non plus pour `EphemerisFileUpload.java` ; les vecteurs de test ont été calculés indépendamment avec un encodeur TLV Python — voir `EphemerisFileUploadPacketsTests.swift`.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

@@ -81,6 +81,30 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             "breath.sleepBreath"
         )
         XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1C, commandId: 0x01),
+            "ephemerisFileUpload.fileList"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1C, commandId: 0x02),
+            "ephemerisFileUpload.fileConsult"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1C, commandId: 0x03),
+            "ephemerisFileUpload.querySingleFileInfo"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1C, commandId: 0x04),
+            "ephemerisFileUpload.dataRequest"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1C, commandId: 0x05),
+            "ephemerisFileUpload.uploadData"
+        )
+        XCTAssertEqual(
+            HuaweiPacketCatalog.describe(serviceId: 0x1C, commandId: 0x06),
+            "ephemerisFileUpload.uploadDone"
+        )
+        XCTAssertEqual(
             HuaweiPacketCatalog.describe(serviceId: 0x07, commandId: 0x03),
             "fitnessData.fitnessTotals"
         )

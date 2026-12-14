@@ -98,6 +98,8 @@ public enum HuaweiPacketCatalog {
             return ECGCommand(rawValue: commandId).map(describe)
         case .breath:
             return BreathCommand(rawValue: commandId).map(describe)
+        case .ephemerisFileUpload:
+            return EphemerisFileUploadCommand(rawValue: commandId).map(describe)
         case .p2p:
             // This service is catalogued by name (Commands.swift) but
             // doesn't have a per-command enum yet — nothing guessed here.
@@ -138,4 +140,5 @@ public enum HuaweiPacketCatalog {
     private static func describe(_ command: StressCommand) -> String { String(describing: command) }
     private static func describe(_ command: ECGCommand) -> String { String(describing: command) }
     private static func describe(_ command: BreathCommand) -> String { String(describing: command) }
+    private static func describe(_ command: EphemerisFileUploadCommand) -> String { String(describing: command) }
 }
