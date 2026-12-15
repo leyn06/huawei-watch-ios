@@ -139,17 +139,19 @@ public enum DeviceConfigCommand: UInt8 {
     /// See `SupportedServicesRequest`/`Response`/`OutgoingRequest` in
     /// `DeviceConfigGapPackets.swift`.
     case supportedServices = 0x02
-    /// **Deliberately left unported beyond this catalogue entry.**
-    /// `SupportedCommands.java` has a large static `commandsPerService`
-    /// lookup table (service byte -> known command-id bytes), a
-    /// `Request` with non-trivial MTU/slice-size-based chunking logic
-    /// that depends on connection-layer state out of this project's
-    /// current scope (`paramsProvider.getSliceSize()`), and a
-    /// `Response.parseTlv()` that uses that same lookup table to decode
-    /// a bitmap back into command bytes, throwing a custom
-    /// `SupportedCommandsListException` in three distinct error paths.
-    /// Flagged here as explicitly deferred, not silently skipped — see
-    /// RESEARCH.md.
+    /// **Partially ported.** `SupportedCommands.java`'s static
+    /// `commandsPerService` lookup table (service byte -> known
+    /// command-id bytes) and its `Response.parseTlv()` (decoding a
+    /// per-service bitmap back into real command-id bytes via that
+    /// table) touch no connection-layer state and are ported in full —
+    /// see `SupportedCommandsPackets.swift`. Its `Request`, which packs
+    /// as many `(service, commands)` pairs as fit under
+    /// `paramsProvider.getSliceSize()` (the watch's negotiated MTU/
+    /// slice size), stays deliberately unported: this project's payload
+    /// builders are stateless functions with no notion of a live
+    /// connection's negotiated slice size, and introducing one here
+    /// would be new architecture, not a port. Flagged here as
+    /// explicitly deferred, not silently skipped — see RESEARCH.md.
     case supportedCommands = 0x03
     /// See `DateFormatRequest`/`DateFormatEcho` in
     /// `DeviceConfigGapPackets.swift`.

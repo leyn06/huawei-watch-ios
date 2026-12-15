@@ -38,10 +38,11 @@
 // Deliberately NOT ported here (see Commands.swift's doc comments on
 // `supportedCommands`, and the "HiChain itself still doesn't carry a
 // single top-level `id` constant" comment above `connectStatus`):
-//   - `SupportedCommands` (0x03): needs a large static
-//     `commandsPerService` lookup table, MTU/slice-size-chunking logic
-//     tied to connection-layer state out of scope, and a custom
-//     exception type with three error paths. Flagged, not skipped.
+//   - `SupportedCommands` (0x03)'s `Request`: its MTU/slice-size-
+//     chunking logic is tied to connection-layer state out of scope.
+//     (Its static lookup table and `Response` decoding are *not* out
+//     of scope and are ported separately — see
+//     `SupportedCommandsPackets.swift`.)
 //   - `HiChain` (0x28): a large multi-step security handshake, too
 //     large for this pass.
 // Both are explicit future work, not oversights.
