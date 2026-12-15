@@ -717,6 +717,21 @@ Two findings worth recording from the port itself:
 
 No upstream JUnit test file exists for this command either; test vectors were computed independently with a Python TLV encoder — see `SupportedCommandsPacketsTests.swift`.
 
+### 41. Depth-audit sweep closed: nine command-rich files checked command-by-command, zero gaps
+
+Following on from the previous two sections' project-wide file-level sweep and five depth audits, four more of the largest remaining files were checked the same way — every command id in the upstream class against this project's existing Swift file:
+
+- `Workout.java` (9 commands, `0x07`–`0x17`) — all in `WorkoutPackets.swift`. Notably the single largest upstream packet file (1175 lines) and still found fully ported.
+- `Weather.java` (10 commands, `0x01`–`0x0C`) — all in `WeatherPackets.swift`.
+- `OTA.java` (15 commands, `0x01`–`0x15`) — all in `OTAPackets.swift`.
+- `MusicControl.java` (10 commands, `0x01`–`0x0D`) — all in `MusicControlPackets.swift`.
+
+That brings the running total to nine command-rich files checked command-by-command this way (plus the earlier `Notifications`, `GpsAndTime`, `FileUpload`, `App`, `Contacts`) with zero gaps found in any of them. Combined with the earlier finding that `DeviceConfig` (the single largest service, 34 commands accumulated incrementally over this project's history) was the one file with real gaps, this is good evidence that `DeviceConfig`'s history of incremental, easy-to-miss additions made it the outlier rather than the norm — not that other large files were ported any less carefully.
+
+`HiChain` (`0x28`) was also read in full this round to check whether, like `SupportedCommands`, part of it might be separable and portable without connection-layer/cryptographic context. It isn't: every one of its four request steps and three response-decoding steps revolves around a HiChain (ISO/IEC 20009-style mutual-authentication) handshake carrying hex-encoded JSON payloads (`isoSalt`, `peerAuthId`, `seed`, `token`, `nonce`, `encData`, `encResult`, etc.) whose actual cryptographic computation lives entirely outside this file, and upstream's own code still carries live `// TODO` markers on it (`get rid of GB import`, `add operation code`). Porting it honestly would require first researching the underlying HiChain protocol itself, not just transcribing TLV shapes — a materially different, larger undertaking than this project's usual "port a known packet shape" work. Stays deliberately unported.
+
+With this, the Huawei Link Protocol surface this project can currently reach stands at: every one of the 31 upstream packet files represented, every command id checked present in nine of the largest/most complex files plus the full `DeviceConfig` audit, and exactly three deliberately-unported pieces left on record — `SupportedCommands`'s `Request` (connection-state-dependent chunking), `HiChain` in full (a distinct research project of its own), and `FitnessData`'s superseded `HeartRateZoneConfigPacket`.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

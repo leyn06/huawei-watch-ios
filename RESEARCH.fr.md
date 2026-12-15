@@ -717,6 +717,21 @@ Deux constats à noter à l'issue de ce portage :
 
 Aucun fichier de test JUnit de l'amont n'existe non plus pour cette commande ; les vecteurs de test ont été calculés indépendamment avec un encodeur TLV Python — voir `SupportedCommandsPacketsTests.swift`.
 
+### 41. Balayage de profondeur clos : neuf fichiers riches en commandes vérifiés un par un, aucune lacune
+
+Dans la continuité du balayage à l'échelle du projet et des cinq audits de profondeur des deux sections précédentes, quatre fichiers supplémentaires parmi les plus volumineux restants ont été vérifiés de la même manière — chaque identifiant de commande de la classe amont comparé au fichier Swift existant de ce projet :
+
+- `Workout.java` (9 commandes, `0x07`–`0x17`) — toutes dans `WorkoutPackets.swift`. À noter : c'est le plus volumineux fichier de paquets amont (1175 lignes), et pourtant déjà entièrement porté.
+- `Weather.java` (10 commandes, `0x01`–`0x0C`) — toutes dans `WeatherPackets.swift`.
+- `OTA.java` (15 commandes, `0x01`–`0x15`) — toutes dans `OTAPackets.swift`.
+- `MusicControl.java` (10 commandes, `0x01`–`0x0D`) — toutes dans `MusicControlPackets.swift`.
+
+Cela porte à neuf le nombre total de fichiers riches en commandes vérifiés un par un de cette manière (en plus de `Notifications`, `GpsAndTime`, `FileUpload`, `App`, `Contacts` déjà audités), sans aucune lacune trouvée dans aucun d'eux. Combiné au constat précédent que `DeviceConfig` (le plus grand service, 34 commandes accumulées progressivement au fil de l'histoire de ce projet) était le seul fichier avec de réelles lacunes, cela confirme que l'historique d'ajouts incrémentaux et faciles à manquer de `DeviceConfig` en a fait l'exception plutôt que la norme — pas que les autres gros fichiers auraient été portés avec moins de soin.
+
+`HiChain` (`0x28`) a aussi été lu intégralement à cette occasion pour vérifier si, comme `SupportedCommands`, une partie en serait séparable et portable sans contexte de couche de connexion/cryptographique. Ce n'est pas le cas : chacune de ses quatre étapes de requête et trois étapes de décodage de réponse s'articule autour d'une négociation HiChain (authentification mutuelle de type ISO/IEC 20009) transportant des charges utiles JSON encodées en hexadécimal (`isoSalt`, `peerAuthId`, `seed`, `token`, `nonce`, `encData`, `encResult`, etc.) dont le calcul cryptographique réel se trouve entièrement en dehors de ce fichier, et le propre code de l'amont porte encore des marqueurs `// TODO` actifs à ce sujet (`get rid of GB import`, `add operation code`). Le porter honnêtement nécessiterait d'abord de rechercher le protocole HiChain lui-même, pas seulement de transcrire des formes de TLV — un chantier distinct et plus vaste que le travail habituel de ce projet de « porter une forme de paquet connue ». Reste volontairement non porté.
+
+Avec cela, la surface du protocole Huawei Link que ce projet peut actuellement atteindre se résume ainsi : chacun des 31 fichiers de paquets amont est représenté, chaque identifiant de commande a été vérifié présent dans neuf des fichiers les plus volumineux/complexes en plus de l'audit complet de `DeviceConfig`, et exactement trois éléments restent volontairement non portés — la `Request` de `SupportedCommands` (découpage dépendant de l'état de connexion), `HiChain` en entier (un projet de recherche à part entière), et le `HeartRateZoneConfigPacket` de `FitnessData` (remplacé).
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**
