@@ -161,7 +161,13 @@ final class DeviceConfigGapPacketsTests: XCTestCase {
 
     func testAcceptAgreementPayload() {
         let expected: [UInt8] = [
-            0x81, 0xDB,
+            // The inner container's content is 219 bytes, which is
+            // >= 128, so it needs the project's 2-byte big-endian
+            // base-128 VarInt length encoding (see TLV.swift) rather
+            // than a single length byte: 219 = 0b1_1011011, so
+            // 0x81 (continuation + high 7 bits = 1), 0x5B (low 7
+            // bits = 0x5B = 91) -- not a single 0xDB byte.
+            0x81, 0x81, 0x5B,
             0x82, 0x4C,
             0x03, 0x21, 0x73, 0x6F, 0x66, 0x74, 0x77, 0x61, 0x72, 0x65, 0x5F, 0x75, 0x70,
             0x64, 0x61, 0x74, 0x65, 0x5F, 0x73, 0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x5F,
