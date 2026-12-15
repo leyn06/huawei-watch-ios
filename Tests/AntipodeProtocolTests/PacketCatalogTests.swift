@@ -248,6 +248,40 @@ final class HuaweiPacketCatalogTests: XCTestCase {
             HuaweiPacketCatalog.describe(serviceId: 0x25, commandId: 0x09),
             "musicControl.uploadMusicFileInfo"
         )
+        // DeviceConfig (0x01) completeness audit, 2026-12-15 -- every
+        // case below already had a `DeviceConfigCommand` entry (or, for
+        // 0x12/ActivityType, already had a doc comment confirming it
+        // live) but no Swift request/response type until
+        // DeviceConfigGapPackets.swift. `supportedCommands` (0x03) and
+        // HiChain's own commands are deliberately excluded from this
+        // list -- see Commands.swift's doc comments on why.
+        for (commandId, name) in [
+            (UInt8(0x02), "supportedServices"),
+            (UInt8(0x04), "dateFormat"),
+            (UInt8(0x05), "timeRequest"),
+            (UInt8(0x07), "productInfo"),
+            (UInt8(0x08), "batteryLevel"),
+            (UInt8(0x09), "activateOnLift"),
+            (UInt8(0x0B), "dndDelete"),
+            (UInt8(0x0C), "dndAdd"),
+            (UInt8(0x0D), "factoryReset"),
+            (UInt8(0x10), "phoneInfo"),
+            (UInt8(0x1D), "dndLiftWristType"),
+            (UInt8(0x21), "getDefaultSwitch"),
+            (UInt8(0x27), "batteryLevelChanged"),
+            (UInt8(0x30), "acceptAgreement"),
+            (UInt8(0x32), "timeZoneId"),
+            (UInt8(0x35), "connectStatus"),
+            (UInt8(0x37), "expandCapability"),
+            (UInt8(0x3D), "wearStatus"),
+            (UInt8(0x3E), "setUpDeviceStatus"),
+            (UInt8(0x3F), "reverseCapabilities"),
+        ] {
+            XCTAssertEqual(
+                HuaweiPacketCatalog.describe(serviceId: 0x01, commandId: commandId),
+                "deviceConfig.\(name)"
+            )
+        }
     }
 
     func testKnownServiceWithUncatalogedCommandGivesServiceSlashHex() {

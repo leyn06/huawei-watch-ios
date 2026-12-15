@@ -136,16 +136,51 @@ public enum HuaweiService: UInt8 {
 /// This is the service most relevant to initial device setup/pairing.
 public enum DeviceConfigCommand: UInt8 {
     case linkParams = 0x01
+    /// See `SupportedServicesRequest`/`Response`/`OutgoingRequest` in
+    /// `DeviceConfigGapPackets.swift`.
     case supportedServices = 0x02
+    /// **Deliberately left unported beyond this catalogue entry.**
+    /// `SupportedCommands.java` has a large static `commandsPerService`
+    /// lookup table (service byte -> known command-id bytes), a
+    /// `Request` with non-trivial MTU/slice-size-based chunking logic
+    /// that depends on connection-layer state out of this project's
+    /// current scope (`paramsProvider.getSliceSize()`), and a
+    /// `Response.parseTlv()` that uses that same lookup table to decode
+    /// a bitmap back into command bytes, throwing a custom
+    /// `SupportedCommandsListException` in three distinct error paths.
+    /// Flagged here as explicitly deferred, not silently skipped — see
+    /// RESEARCH.md.
     case supportedCommands = 0x03
+    /// See `DateFormatRequest`/`DateFormatEcho` in
+    /// `DeviceConfigGapPackets.swift`.
     case dateFormat = 0x04
+    /// See `TimeRequest` in `DeviceConfigGapPackets.swift`.
     case timeRequest = 0x05
+    /// See `ProductInfoRequest`/`ProductInfoResponse` in
+    /// `DeviceConfigGapPackets.swift`.
     case productInfo = 0x07
+    /// See `BatteryLevelRequest`/`BatteryLevelResponse` in
+    /// `DeviceConfigGapPackets.swift`. See also `batteryLevelChanged`
+    /// (`0x27`) below — upstream's own doc comment on that sibling id
+    /// calls it "Same format, async (receive) only", and it's the
+    /// strongest lead this project has on the previously-unexplained
+    /// live-captured `0x000186A4` result code noted in
+    /// `ResultCode.swift`'s header.
     case batteryLevel = 0x08
+    /// See `ActivateOnLiftRequest` in `DeviceConfigGapPackets.swift`.
     case activateOnLift = 0x09
+    /// Delete-all-DND-rules request. See `DndDeleteRequest` in
+    /// `DeviceConfigGapPackets.swift`.
+    case dndDelete = 0x0B
+    /// Add/replace a DND rule. See `DndAddRequest` in
+    /// `DeviceConfigGapPackets.swift`.
+    case dndAdd = 0x0C
+    /// See `FactoryResetRequest` in `DeviceConfigGapPackets.swift`.
     case factoryReset = 0x0D
     case bond = 0x0E
     case bondParams = 0x0F
+    /// See `PhoneInfoRequest`/`PhoneInfoResponse` in
+    /// `DeviceConfigGapPackets.swift`.
     case phoneInfo = 0x10
     /// Confirmed live (2026-12-04): a real capture of this command's
     /// response was a bare generic result-code tag (`0x7F` = `0x186A3`,
@@ -156,14 +191,50 @@ public enum DeviceConfigCommand: UInt8 {
     case activityType = 0x12
     case auth = 0x13
     case deviceStatus = 0x16
+    /// See `WearLocationRequest` in `DeviceConfigGapPackets.swift`.
     case wearLocation = 0x1A
+    /// See `NavigateOnRotateRequest` in `DeviceConfigGapPackets.swift`.
     case navigateOnRotate = 0x1B
+    /// Confirmed from `DeviceConfig.java`'s own `DndLiftWristType`
+    /// inner class. A device capability query (which "lift wrist to
+    /// check DND status" styles this watch supports), distinct from
+    /// `dndAdd`/`dndDelete`'s own DND rule content. See
+    /// `DndLiftWristTypeRequest`/`Response` in
+    /// `DeviceConfigGapPackets.swift`.
+    case dndLiftWristType = 0x1D
+    // Upstream itself only ever gets as far as two bare `// TODO:`
+    // comments for ids 0x1F ("set (earphone) double tap action") and
+    // 0x20 ("get (earphone) double tap action") — no stub code at all,
+    // not even a commented-out class. Not added as cases here: there's
+    // nothing upstream to confirm a shape against, and this project
+    // doesn't guess one.
+    /// A capability query returning this device's default on/off
+    /// switch settings; upstream's own `Response.parseTlv()` is a
+    /// no-op. See `GetDefaultSwitchRequest` in
+    /// `DeviceConfigGapPackets.swift`.
+    case getDefaultSwitch = 0x21
+    /// Confirmed from `BatteryLevel.java`'s own second top-level
+    /// constant, `id_change = 0x27` — upstream's own comment: "Same
+    /// format, async (receive) only". See `batteryLevel` (`0x08`)
+    /// above for the request/response shape this shares, and
+    /// `ResultCode.swift`'s header for the still-unexplained
+    /// `0x000186A4` live capture this may connect to.
+    case batteryLevelChanged = 0x27
     /// The PIN-code exchange step during pairing (watch displays a code
     /// or QR, phone confirms it). Previously referenced in
     /// `PairingSequence.swift` as a bare `0x2C` literal with a "no enum
     /// case" note; confirmed and named here from `DeviceConfig.java`'s
     /// `PinCode` inner class, 2026-12-04.
     case pinCode = 0x2C
+    /// Sends three fixed, hardcoded agreement-acceptance TLV blocks
+    /// (software update, device-information-management, user-license)
+    /// under one `0x81` container — notably, upstream's own `Request`
+    /// constructor never sets `this.complete = true`, unlike every
+    /// other request in this service; flagged, not "fixed", since this
+    /// project transcribes upstream quirks rather than smoothing them
+    /// over. See `AcceptAgreementRequest` in
+    /// `DeviceConfigGapPackets.swift`.
+    case acceptAgreement = 0x30
     /// A device capability query, unrelated to time zones despite
     /// sitting right before `timeZoneId` numerically: a bitmap of which
     /// "new sync" variants (tru-sleep/RRI/GPS) this device supports,
@@ -179,6 +250,7 @@ public enum DeviceConfigCommand: UInt8 {
     /// `SettingRelatedResponse` in DeviceCapabilityPackets.swift for the
     /// actual request/bitmap-parsing port.
     case settingRelated = 0x31
+    /// See `TimeZoneIdRequest` in `DeviceConfigGapPackets.swift`.
     case timeZoneId = 0x32
     /// HiChain-full's security negotiation step. Previously referenced
     /// in `PairingSequence.swift` as a bare `0x33` literal with a "no
@@ -190,6 +262,16 @@ public enum DeviceConfigCommand: UInt8 {
     // constant upstream — it's a multi-step exchange; see
     // DeviceConfig.java's HiChain inner class when porting the
     // handshake.
+    /// See `ConnectStatusRequest` in `DeviceConfigGapPackets.swift`.
+    case connectStatus = 0x35
+    /// A bare-tag-marker request; the response's `expandCapabilities`
+    /// field is read as raw, unguarded bytes (`tlv.getBytes(0x01)`,
+    /// no further decoding attempted upstream). See
+    /// `ExpandCapabilityRequest`/`Response` in
+    /// `DeviceConfigGapPackets.swift`. Not to be confused with
+    /// `reverseCapabilities` (`0x3F`) below, which is the one with the
+    /// hardcoded 4-byte bitmap.
+    case expandCapability = 0x37
     /// A **watch-initiated** request (upstream's own comment on
     /// `PermissionCheckRequest`: "NOTE: request from the watch") asking
     /// the phone to confirm whether a given permission is granted;
@@ -202,6 +284,23 @@ public enum DeviceConfigCommand: UInt8 {
     /// being exactly a request/response pair. See
     /// `PermissionCheckPackets.swift`.
     case permissionCheck = 0x38
+    /// A bare-tag-marker request; upstream's own `Response.parseTlv()`
+    /// is a no-op (this project's running tally of confirmed no-op
+    /// `DeviceConfig` responses: `activityType`, `menstrual`/
+    /// `modifyTime`, `hrRriTest`/`openOrClose`, `getDefaultSwitch`,
+    /// this one, and `reverseCapabilities` below). See
+    /// `WearStatusRequest`/`Response` in `DeviceConfigGapPackets.swift`.
+    case wearStatus = 0x3D
+    /// See `SetUpDeviceStatusRequest` in `DeviceConfigGapPackets.swift`.
+    case setUpDeviceStatus = 0x3E
+    /// Upstream's request hardcodes a fixed 4-byte bitmap
+    /// (`0xFD 0xF7 0x73 0x7A`) with only a vague comment ("Bits like
+    /// ext capabilities") and no decoding attempted — reproduced as-is,
+    /// undecoded, rather than guessed at. `Response.parseTlv()` is
+    /// another confirmed no-op (see `wearStatus` above). See
+    /// `ReverseCapabilitiesRequest`/`Response` in
+    /// `DeviceConfigGapPackets.swift`.
+    case reverseCapabilities = 0x3F
     /// Confirmed from `CameraRemote.java`'s own top-level `id = 0x01`
     /// constant — numerically identical to `DeviceConfig.id`
     /// (`HuaweiService.deviceConfig`), not a coincidence of this
