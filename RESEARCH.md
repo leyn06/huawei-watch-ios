@@ -740,6 +740,8 @@ A broader area outside the 31-file `packets/` directory was also surfaced and ch
 
 As a closing snapshot of this session's audit arc: the project stands at 56 Swift source files, 54 dedicated test files (`Commands.swift` is the one source file with no file of its own, since it is pure enum-case data checked indirectly by every other file's `commandId` tests plus `PacketCatalogTests.swift`'s duplicate-raw-value check), 864 test functions, roughly 15,900 lines of source and 9,200 lines of tests. A grep for self-authored `TODO`/`FIXME` markers across `Sources/` turns up none — every `TODO` present is a transcribed upstream comment, documented as such.
 
+**Updated snapshot, 2026-12-16, after the HiChain port above**: 58 Swift source files, 57 test files, 902 test functions, roughly 16,700 lines of source and 9,700 lines of tests. Still zero self-authored `TODO`/`FIXME`/`XXX` markers — every hit a broader grep turns up is a doc comment quoting or describing an *upstream* TODO (`` `// TODO:` ``-style references in `DeviceConfigGapPackets.swift`, `FitnessHistory.swift`, `EarphonesPackets.swift`, and others), not an unresolved one of this project's own.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

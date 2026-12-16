@@ -740,6 +740,8 @@ Une zone plus large, en dehors du répertoire `packets/` des 31 fichiers, a auss
 
 En guise d'instantané de clôture de ce chantier d'audit de session : le projet compte 56 fichiers source Swift, 54 fichiers de test dédiés (`Commands.swift` est le seul fichier source sans fichier propre, puisqu'il ne contient que des données de cas d'énumération, vérifiées indirectement par les tests `commandId` de chaque autre fichier plus le contrôle d'absence de doublon de valeur brute de `PacketCatalogTests.swift`), 864 fonctions de test, environ 15 900 lignes de source et 9 200 lignes de tests. Une recherche de marqueurs `TODO`/`FIXME` rédigés par mes soins dans `Sources/` n'en trouve aucun — chaque `TODO` présent est un commentaire amont transcrit, documenté comme tel.
 
+**Instantané mis à jour, 2026-12-16, après le portage de HiChain ci-dessus** : 58 fichiers source Swift, 57 fichiers de test, 902 fonctions de test, environ 16 700 lignes de source et 9 700 lignes de tests. Toujours zéro marqueur `TODO`/`FIXME`/`XXX` rédigé par mes soins — chaque occurrence qu'une recherche plus large fait remonter est un commentaire de documentation qui cite ou décrit un TODO *amont* (références de type `` `// TODO:` `` dans `DeviceConfigGapPackets.swift`, `FitnessHistory.swift`, `EarphonesPackets.swift`, et d'autres), pas un TODO non résolu propre à ce projet.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**
