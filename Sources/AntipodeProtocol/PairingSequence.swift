@@ -99,7 +99,14 @@ public enum HuaweiPairingStep: Equatable {
 
     /// One message of a `GetHiChainRequest` 4-step exchange. `step` is
     /// 1-indexed (1...4). See `HuaweiHiChainOperation` above for why
-    /// there can be up to two of these cycles back-to-back.
+    /// there can be up to two of these cycles back-to-back. This case
+    /// only names *which* step comes next — the actual request bytes
+    /// (`HiChainStepOneRequest`...`HiChainStepFourRequest`) and the
+    /// HMAC/HKDF/AES-GCM math that produces their field values
+    /// (`hiChainDerivePSK`, `hiChainSelfToken`, etc.) are ported
+    /// separately in `HiChainPackets.swift`/`HiChainSequence.swift`;
+    /// wiring this step enum to those still belongs to whatever drives
+    /// a live pairing session, same as every other case in this enum.
     case hiChainExchange(operation: HuaweiHiChainOperation, step: Int)
 
     // Non-HiChain / HiChain-Lite branch requests.
