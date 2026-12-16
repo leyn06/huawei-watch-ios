@@ -222,6 +222,20 @@ public enum DeviceConfigCommand: UInt8 {
     /// `ResultCode.swift`'s header for the still-unexplained
     /// `0x000186A4` live capture this may connect to.
     case batteryLevelChanged = 0x27
+    /// HiChain's 4-step mutual-authentication handshake (can run as two
+    /// chained `.auth`+`.bind` cycles — see `HuaweiHiChainOperation` in
+    /// `PairingSequence.swift`). Confirmed from `DeviceConfig.java`'s
+    /// `HiChain` inner class, which does carry a top-level `id = 0x28`
+    /// constant like every other command here — see the correction note
+    /// above `connectStatus` below, replacing this enum's own previous
+    /// claim that it didn't. The wire shapes (`HiChain.Request`'s 4
+    /// steps, `HiChain.Response`) are ported in `HiChainPackets.swift`;
+    /// the HMAC/HKDF/AES-GCM math each step performs is ported
+    /// separately in `HiChainSequence.swift`. Not yet ported: an actual
+    /// live-session orchestrator driving the 4 (or 8) round trips over a
+    /// real connection — out of scope for `AntipodeProtocol`, same as
+    /// every other pairing request in this service.
+    case hiChain = 0x28
     /// The PIN-code exchange step during pairing (watch displays a code
     /// or QR, phone confirms it). Previously referenced in
     /// `PairingSequence.swift` as a bare `0x2C` literal with a "no enum
@@ -260,10 +274,15 @@ public enum DeviceConfigCommand: UInt8 {
     /// `DeviceConfig.java`'s `SecurityNegotiation` inner class,
     /// 2026-12-04.
     case securityNegotiation = 0x33
-    // HiChain itself still doesn't carry a single top-level `id`
-    // constant upstream — it's a multi-step exchange; see
-    // DeviceConfig.java's HiChain inner class when porting the
-    // handshake.
+    // Correction (2026-12-16): this comment used to claim "HiChain
+    // itself still doesn't carry a single top-level `id` constant
+    // upstream — it's a multi-step exchange". That was wrong — rereading
+    // `DeviceConfig.java`'s `HiChain` inner class while actually porting
+    // it (see `case hiChain = 0x28` above) shows it has exactly the same
+    // `public static final int id = 0x28;` constant every other command
+    // in this file is keyed off. Kept here, struck through by this note
+    // rather than deleted, per this project's own convention for
+    // correcting a prior claim in place.
     /// See `ConnectStatusRequest` in `DeviceConfigGapPackets.swift`.
     case connectStatus = 0x35
     /// A bare-tag-marker request; the response's `expandCapabilities`

@@ -35,17 +35,18 @@
 // had a doc comment confirming it live but, it turns out, no actual
 // Swift request/response type — now added alongside the rest.
 //
-// Deliberately NOT ported here (see Commands.swift's doc comments on
-// `supportedCommands`, and the "HiChain itself still doesn't carry a
-// single top-level `id` constant" comment above `connectStatus`):
+// Deliberately NOT ported here (see Commands.swift's doc comment on
+// `supportedCommands`):
 //   - `SupportedCommands` (0x03)'s `Request`: its MTU/slice-size-
 //     chunking logic is tied to connection-layer state out of scope.
 //     (Its static lookup table and `Response` decoding are *not* out
 //     of scope and are ported separately — see
 //     `SupportedCommandsPackets.swift`.)
-//   - `HiChain` (0x28): a large multi-step security handshake, too
-//     large for this pass.
-// Both are explicit future work, not oversights.
+// `HiChain` (0x28) was also deferred here at first ("a large multi-step
+// security handshake, too large for this pass") but is no longer out of
+// scope — its wire shapes are ported in `HiChainPackets.swift` and its
+// crypto math in `HiChainSequence.swift`; see `case hiChain` in
+// Commands.swift for what that is and isn't.
 //
 // Running tally of commands in this service whose own upstream
 // `Response.parseTlv()` is a confirmed no-op (reads nothing at all),

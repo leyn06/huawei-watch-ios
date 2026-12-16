@@ -323,6 +323,54 @@ final class CryptoTests: XCTestCase {
         XCTAssertEqual(try HuaweiCrypto.pbkdf2SHA256(password: "ABC", salt: "DEF", rounds: 1000, keyLength: 32),
                        hex("13f3922d0545d7362063bd48c03f3b8d065a0c48fbbe244913f0b8f8f6276237"))
     }
+
+    // MARK: - encryptGCM / decryptGCM / hkdfSHA256 / sha256 (added for HiChain)
+
+    func testAESGCMWithAADKnownAnswer() throws {
+        // Python: AESGCM(aesKey).encrypt(iv12, plaintext, b"test-aad")
+        let aad = Array("test-aad".utf8)
+        let sealed = hex("39286bc9694effb784b04914f22a73f75c6cab7809c78389a359d23a60c11d162dfb7a49bfa31cbe26aa8564313357c0e3a89194d8")
+        XCTAssertEqual(try HuaweiCrypto.encryptGCM(plaintext, key: aesKey, iv: iv12, aad: aad), sealed)
+        XCTAssertEqual(try HuaweiCrypto.decryptGCM(sealed, key: aesKey, iv: iv12, aad: aad), plaintext)
+        // Same ciphertext+tag, wrong AAD: GCM's whole point is this fails.
+        XCTAssertThrowsError(try HuaweiCrypto.decryptGCM(sealed, key: aesKey, iv: iv12, aad: Array("wrong-aad".utf8))) { error in
+            XCTAssertEqual(error as? HuaweiCryptoError, .decryptionFailed)
+        }
+        // The plain (no-AAD) ciphertext from testAESGCMKnownAnswers does NOT
+        // equal this AAD-bound one, even though both use iv12/aesKey/plaintext
+        // — confirms the AAD actually changes the tag, not just decoration.
+        let withoutAAD = hex("39286bc9694effb784b04914f22a73f75c6cab7809c78389a359d23a60c11d162dfb7a49bf452938717dfd346756e89a33c85db8c5")
+        XCTAssertNotEqual(sealed, withoutAAD)
+        XCTAssertEqual(Array(sealed.prefix(plaintext.count)), Array(withoutAAD.prefix(plaintext.count)), "ciphertext itself is AAD-independent in GCM; only the tag differs")
+    }
+
+    func testAESGCMRejectsShortCiphertextOnDecryptGCM() {
+        XCTAssertThrowsError(try HuaweiCrypto.decryptGCM(Array(repeating: 0, count: 15), key: aesKey, iv: iv12, aad: [])) { error in
+            XCTAssertEqual(error as? HuaweiCryptoError, .invalidCiphertext)
+        }
+    }
+
+    func testHKDFSHA256KnownAnswer() throws {
+        // Python: HKDF-SHA256(secret, salt=nonce, info=b"test-info", L).
+        // `secret`/`nonce` are this file's existing 16-byte fixtures.
+        let info = Array("test-info".utf8)
+        XCTAssertEqual(
+            HuaweiCrypto.hkdfSHA256(secret: secret, salt: nonce, info: info, outputByteCount: 32),
+            hex("3033e925686312941d85eaa378070c9217204e158b3e244ee4c9de2bf0992203"))
+        // A shorter output length is just a truncation of the same expand
+        // stream, per RFC 5869 — not an independently-derived value.
+        XCTAssertEqual(
+            HuaweiCrypto.hkdfSHA256(secret: secret, salt: nonce, info: info, outputByteCount: 16),
+            hex("3033e925686312941d85eaa378070c92"))
+    }
+
+    func testSHA256KnownAnswer() {
+        // Python hashlib.sha256(plaintext).hexdigest()
+        XCTAssertEqual(
+            HuaweiCrypto.sha256(plaintext),
+            hex("f4d285f47a1e4959a445ea6528e5df3efab041fa15aad94db1e2600b3f395518"))
+        XCTAssertEqual(HuaweiCrypto.sha256([]), hex("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"))
+    }
 }
 
 #endif

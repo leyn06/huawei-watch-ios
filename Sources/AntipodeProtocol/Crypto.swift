@@ -18,9 +18,28 @@
 // root for the full license text.
 //
 // SCOPE: pure functions on byte buffers. No Bluetooth / transport code, no
-// state machine, no storage of keys. Only the classic static-secret
-// handshake that `HuaweiCrypto.java` implements is ported; a newer
-// PAKE-based variant is documented (not ported) in RESEARCH.md section 4.
+// state machine, no storage of keys. Two distinct pairing paths share this
+// file:
+//
+//   - The classic static-secret handshake `HuaweiCrypto.java` implements
+//     (digest challenge/response with its authVersion variants) — used by
+//     Normal mode and HiChain-Lite mode. Fully ported above.
+//
+//   - The primitives the full HiChain 4-step handshake
+//     (`DeviceConfig.HiChain`, service 0x01 / command 0x28 — see
+//     `service/devices/huawei/requests/GetHiChainRequest.java` and
+//     `util/CryptoUtils.java` upstream) is built from: HMAC-SHA256 (already
+//     above, reused), HKDF-SHA256 per RFC 5869 (`hkdfSHA256`), and
+//     AES-256-GCM with additional authenticated data (`encryptGCM` /
+//     `decryptGCM` — `encrypt`/`decrypt` above never pass an AAD, since
+//     upstream's own callers of those never do either). HiChain's own JSON
+//     message shapes and 4-step sequencing live in HiChainPackets.swift /
+//     HiChainSequence.swift, not here.
+//
+// A third, unrelated pairing path — the X25519 / PSK-SPEKE / Ed25519 "PAKE"
+// variant in `GetHiChainPakeRequest.java` / `HiChainPakeUtils.java` upstream
+// (materially different from `DeviceConfig.HiChain` above despite the
+// similar name) — is still not ported; documented in RESEARCH.md section 4.
 //
 // LIBRARIES: Apple's CryptoKit (AES-GCM, HMAC-SHA256, SHA-256) and, only
 // where CryptoKit has no equivalent, CommonCrypto (unauthenticated
@@ -373,6 +392,63 @@ public struct HuaweiCrypto {
 
     static func hmacSHA256(key: [UInt8], message: [UInt8]) -> [UInt8] {
         Array(HMAC<SHA256>.authenticationCode(for: message, using: SymmetricKey(data: key)))
+    }
+
+    /// Plain SHA-256, matching `CryptoUtils.digest`/Java's
+    /// `MessageDigest.getInstance("SHA-256")`. Used inline elsewhere in
+    /// this file already (`digestResponse`'s `mixedHash`/`finalMixed`,
+    /// `pbkdf2SHA256`'s `hashKey`) via `SHA256.hash(data:)` directly;
+    /// this wrapper exists for `HiChainSequence.swift`'s PSK derivation
+    /// (`SHA-256(UTF8(hex(pinCode)))`), which lives outside this struct.
+    static func sha256(_ bytes: [UInt8]) -> [UInt8] {
+        Array(SHA256.hash(data: bytes))
+    }
+
+    /// AES-GCM with additional authenticated data (AAD), matching JCE's
+    /// `cipher.updateAAD(aad)` before `doFinal`. `encrypt`/`decrypt` above
+    /// never pass one (upstream always calls them with a `null` AAD); this
+    /// pair exists for `HiChainSequence.swift`, whose step 3/4 payloads use
+    /// a fixed 12-byte nonce and a real AAD string (`"hichain_iso_exchange"`
+    /// / `"hichain_iso_result"`).
+    static func encryptGCM(_ message: [UInt8], key: [UInt8], iv: [UInt8], aad: [UInt8]) throws -> [UInt8] {
+        try checkKey(key)
+        let nonce = try gcmNonce(iv)
+        let box = try AES.GCM.seal(message, using: SymmetricKey(data: key), nonce: nonce, authenticating: aad)
+        return Array(box.ciphertext) + Array(box.tag)
+    }
+
+    /// Inverse of `encryptGCM`.
+    static func decryptGCM(_ message: [UInt8], key: [UInt8], iv: [UInt8], aad: [UInt8]) throws -> [UInt8] {
+        try checkKey(key)
+        let nonce = try gcmNonce(iv)
+        guard message.count >= 16 else { throw HuaweiCryptoError.invalidCiphertext }
+        let split = message.count - 16
+        do {
+            let box = try AES.GCM.SealedBox(
+                nonce: nonce,
+                ciphertext: message[0..<split],
+                tag: message[split...])
+            return Array(try AES.GCM.open(box, using: SymmetricKey(data: key), authenticating: aad))
+        } catch {
+            throw HuaweiCryptoError.decryptionFailed
+        }
+    }
+
+    /// HKDF-SHA256 per RFC 5869, matching `CryptoUtils.hkdfSha256`'s
+    /// hand-rolled extract-then-expand exactly: its extract step,
+    /// `calcHmacSha256(salt, secretKey)`, is `HMAC-Hash(salt, IKM)` with
+    /// `salt` as the HMAC *key* -- precisely CryptoKit's own
+    /// `HKDF.deriveKey(inputKeyMaterial:salt:info:outputByteCount:)`
+    /// parameter order below, so this calls the platform implementation of
+    /// the same standard rather than reimplementing it.
+    static func hkdfSHA256(secret: [UInt8], salt: [UInt8], info: [UInt8], outputByteCount: Int) -> [UInt8] {
+        let key = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: secret),
+            salt: salt,
+            info: info,
+            outputByteCount: outputByteCount
+        )
+        return key.withUnsafeBytes { Array($0) }
     }
 
     static func pbkdf2SHA256(
