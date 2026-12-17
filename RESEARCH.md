@@ -788,6 +788,16 @@ Both files' test suites (19 test functions for Contacts, 36 for Calendar) were c
 
 With this, every P2P sub-service file this project has touched — all seven (`CannedReplies`, `Track`, `Direction`, `Screenshot`/`WakeAppScreenshot`, `DataDictionarySync` + its 9 handlers, `Contacts`, `Calendar`) — has now been through the same full field-by-field depth audit as the 31 top-level packet files received earlier. Nothing in the P2P layer remains at the lighter "spot-checked" confidence level.
 
+### 45. The one file left: `HuaweiBaseP2PService.java`, the shared envelope every sub-service rides inside of, confirmed against `P2PPackets.swift`
+
+Sections 41/43/44 above worked through every P2P *sub-service* file, but all of them ride inside one shared outer envelope (`P2PPackets.swift`'s own stated scope) built by the abstract base class every sub-service extends, `HuaweiBaseP2PService.java`, plus two methods of `HuaweiP2PManager.java` (`sendAck`, `getNextSequence`). That base class had never been named as its own audit target in this session — a gap in the audit's own bookkeeping, since without it the P2P-layer sweep wasn't actually complete.
+
+Read in full (141 lines) and checked against `P2PPackets.swift` field by field: all four `cmdId` values (`sendPing`→`1`, `sendCommand`→`2`, `HuaweiP2PManager.sendAck`→`3`, `sendGetVersion`→`4`, this last one gated behind `supportsP2PGetAppVersion()`, already correctly flagged as unported); the exact per-`cmdId` inclusion rule for `srcFingerprint`/`dstFingerprint` (only sent when `cmdId == 2`, i.e. `.data` — `sendPing`/`sendGetVersion` both pass `null` for both) and for `sendCode` (only meaningful on `cmdId == 3`, i.e. `.ack`); and the unsolicited-packet auto-ack path documented in this file's own 2026-12-07 update, re-traced against `HuaweiP2PManager.sendAck`'s actual signature and its two call sites — confirming the `srcPackage`/`dstPackage` swap direction `unsolicitedAck` implements (`sendAck(seq, packet.dstPackage, packet.srcPackage, code)`: the *packet's* destination becomes the *ack's* source) is exactly right, not just plausible, and that the ack itself carries no fingerprints and no `sendData`, matching `SendP2PCommand`'s literal argument list (`null, null, null, code`).
+
+`getNextSequence()`'s own counter (`sequence = (sequence + 1) % (Short.MAX_VALUE - 1)`, starting at `1`) and the `waitPackets` dispatch table are confirmed to be exactly the kind of session bookkeeping this file's header already excludes ("session state, not wire format") — nothing new to port there, just confirmation that the exclusion was correctly scoped.
+
+No corrections resulted — `P2PPackets.swift` was already accurate on every point checked. With this file closed out, the P2P protocol layer's audit is now actually complete: the shared envelope plus all 9 sub-service files plus all 9 `dictionarysync/` handlers, 19 upstream files in total, every one depth-audited against its Swift port this session.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**
