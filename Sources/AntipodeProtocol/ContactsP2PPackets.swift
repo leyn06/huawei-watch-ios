@@ -93,9 +93,17 @@ public enum ContactsSyncMessage: Equatable {
     /// value, so this project doesn't either.
     case sendResult(status: Int?)
 
-    /// `nil` only when tag `0x01` itself is absent — matching
-    /// upstream's own `getAsInteger(0x01, -1)` default, kept as a
-    /// `nil` rather than carrying the `-1` sentinel forward.
+    /// Throws if tag `0x01` (operateMode) is absent, or if it holds a
+    /// value other than `1`/`2`/`3`. Upstream is looser here —
+    /// `getAsInteger(0x01, -1)` never throws on a missing tag, and an
+    /// unrecognized value (including the `-1` default) just falls to
+    /// `handleData`'s own `else { LOG.error(...) }` branch rather than
+    /// aborting the parse. This initializer is stricter by design, same
+    /// as this project's other TLV parsers: a missing/unknown
+    /// operateMode becomes a thrown error for the caller to log,
+    /// instead of silently producing a value. (An earlier draft of this
+    /// doc comment described a `nil`-returning design that was never
+    /// actually implemented — corrected here, 2026-12-17.)
     public init(tlv: HuaweiTLV) throws {
         guard tlv.contains(0x01) else {
             throw TLVParseError("ContactsSyncMessage: tag 0x01 (operateMode) is required")
