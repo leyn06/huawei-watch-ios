@@ -11,15 +11,23 @@
 //   `ContactsSyncStartRequest`/`ContactsSyncMessage`/
 //   `ContactsSyncStatusResponse`.
 // - The actual contact records never travel inside that TLV at all —
-//   they go out over a completely separate file-upload channel
-//   (`FileUpload`, service `0x08`, catalogued by name in
-//   `Commands.swift`/`PacketCatalog.swift` but not yet ported at the
-//   request/response level — a separate job from this file) as a JSON
-//   payload with its own small length-prefixed binary framing. Ported
-//   below as `contactsFileChunks`/`contactsFileUploadContent`, plus
-//   `ContactsFileUpload`'s constants for wiring into that not-yet-ported
-//   layer once it exists (same spirit as CannedRepliesPackets.swift's
-//   P2PRequest wiring note).
+//   they go out over a completely separate file-upload channel. The
+//   channel is `FileUpload` (service `0x28`, confirmed by reading
+//   `SendFileUploadInfo.java`'s own `serviceId = FileUpload.id`/
+//   `commandId = FileUpload.FileInfoSend.id` -- NOT service `0x08`,
+//   which is `Alarms`' id and was this file's own earlier mistake; see
+//   RESEARCH.md's 2026-12-17 correction). Its handshake-level request/
+//   response types are already ported in `FileUploadPackets.swift`
+//   (`FileInfoSendRequest`, etc.) -- this file isn't wired to call
+//   them yet, but that's a live-orchestration gap (same category as
+//   every other not-yet-driven sequence in this project), not a
+//   missing port. The one piece of `FileUpload` genuinely unported
+//   anywhere is the raw chunk-transfer step itself
+//   (`FileNextChunkSend`), flagged in `FileUploadPackets.swift`'s own
+//   header. Below, `contactsFileChunks`/`contactsFileUploadContent`
+//   model the JSON payload's own small length-prefixed binary framing
+//   -- the content carried once `FileUpload`'s handshake has finished,
+//   not a duplicate of that handshake.
 //
 // This project has no contacts database of its own — that's host-app
 // territory — so `ContactsFileSourceContact` models exactly the three
@@ -145,11 +153,12 @@ public struct ContactsSyncStatusResponse: Equatable {
     }
 }
 
-// MARK: - contacts.json contents (uploaded via the not-yet-ported FileUpload service)
+// MARK: - contacts.json contents (uploaded via the FileUpload service, FileUploadPackets.swift)
 
 /// Parameters `sendContactsFile` passes to `HuaweiUploadManager`'s file
-/// upload. Recorded here, not guessed at further, since the generic
-/// `FileUpload` request/response shapes themselves aren't ported yet.
+/// upload, i.e. `FileInfoSendRequest.payload(fileName:fileSize:fileType:...)`
+/// in `FileUploadPackets.swift` (service `0x28`) -- this file isn't wired
+/// to call that yet (a live-orchestration gap, not a missing port).
 public enum ContactsFileUpload {
     public static let fileType: UInt8 = 7
     public static let fileName = "contacts.json"

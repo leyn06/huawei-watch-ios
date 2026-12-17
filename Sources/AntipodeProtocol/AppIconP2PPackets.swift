@@ -12,8 +12,11 @@
 // this project has no equivalent of and doesn't port — `PackageManager`
 // lookups, `Drawable`/`Bitmap` rendering of an installed app's launcher
 // icon, the upload queue/state machine (`processNext`/`currentPackage`),
-// and `HuaweiUploadManager`'s file-upload wiring (same not-yet-ported
-// `FileUpload`/`0x08` service `ContactsP2PPackets.swift` already notes).
+// and `HuaweiUploadManager`'s file-upload wiring (the same `FileUpload`
+// service, `0x28` not `0x08`, whose handshake-level request/response
+// types `FileUploadPackets.swift` already ports but this file isn't
+// wired to call -- see `ContactsP2PPackets.swift`'s header and
+// RESEARCH.md's 2026-12-17 correction).
 // What *is* ported here, because none of it depends on Android: the
 // JSON message shapes themselves (`AppIconAnnounceRequest`/
 // `AppIconUploadResult` outgoing, `AppIconDeviceRequest`/

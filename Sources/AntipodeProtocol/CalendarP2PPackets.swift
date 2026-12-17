@@ -15,8 +15,14 @@
 //    depending on that leading byte.
 // 3. The actual calendar data: JSON, wrapped in a length-prefixed
 //    binary framing, sent over the same separate `FileUpload` channel
-//    (service `0x08`, not ported at the request/response level) that
-//    `ContactsP2PPackets.swift` uses for contact records.
+//    (service `0x28` -- not `0x08`, which is `Alarms`' id; confirmed
+//    by reading `SendFileUploadInfo.java` directly, see RESEARCH.md's
+//    2026-12-17 correction) that `ContactsP2PPackets.swift` uses for
+//    contact records. `FileUpload`'s handshake-level request/response
+//    types are already ported, in `FileUploadPackets.swift`; this file
+//    isn't wired to call them yet (a live-orchestration gap, not a
+//    missing port) -- only the raw chunk-transfer step itself
+//    (`FileNextChunkSend`) remains genuinely unported anywhere.
 //
 // Scope note, same reasoning as AppIconP2PPackets.swift and
 // ContactsP2PPackets.swift: this ports the wire shapes and the pure
@@ -555,8 +561,10 @@ public func calendarSyncFileContent(chunks: [CalendarSyncFileChunk], fullSync: B
 }
 
 /// Upstream's `FileUpload` metadata for the calendar sync file itself
-/// (service `0x08`, not ported at the request/response level in this
-/// project — same as `ContactsP2PPackets.swift`'s file upload). Shares
+/// (service `0x28`, not `0x08` -- see this file's header comment and
+/// RESEARCH.md's 2026-12-17 correction; its handshake-level request/
+/// response types are ported in `FileUploadPackets.swift`, same as
+/// `ContactsP2PPackets.swift`'s file upload). Shares
 /// the same `fileType = 7` value Contacts' file upload uses — apparently
 /// a generic JSON-blob file type shared across P2P sub-services, not
 /// unique to either. Unlike Contacts' fixed `"contacts.json"`, the
