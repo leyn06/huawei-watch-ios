@@ -19,10 +19,12 @@
 //    by reading `SendFileUploadInfo.java` directly, see RESEARCH.md's
 //    2026-12-17 correction) that `ContactsP2PPackets.swift` uses for
 //    contact records. `FileUpload`'s handshake-level request/response
-//    types are already ported, in `FileUploadPackets.swift`; this file
-//    isn't wired to call them yet (a live-orchestration gap, not a
-//    missing port) -- only the raw chunk-transfer step itself
-//    (`FileNextChunkSend`) remains genuinely unported anywhere.
+//    types are already ported, in `FileUploadPackets.swift`, and the
+//    order those messages go back and forth in is ported in
+//    `FileUploadSequence.swift`; this file isn't wired to call either
+//    one yet (a live-orchestration gap, not a missing port) -- only
+//    the raw chunk-transfer step itself (`FileNextChunkSend`) remains
+//    genuinely unported anywhere.
 //
 // Scope note, same reasoning as AppIconP2PPackets.swift and
 // ContactsP2PPackets.swift: this ports the wire shapes and the pure

@@ -16,6 +16,12 @@
 // it, negotiating upload parameters (chunk size, timing, whether to
 // skip encryption), and acknowledging completion.
 //
+// This file ports the wire shapes only -- which message leads to which
+// next message (e.g. "a FileHashSend notification means send
+// FileHashSendRequest back") is ported separately in
+// `FileUploadSequence.swift`, the same split `Commands.swift`/
+// `PairingSequence.swift` already use for the pairing handshake.
+//
 // One command in this service, `fileNextChunkSend` (0x06), is
 // deliberately NOT given a request builder here. Upstream's own
 // `FileUpload.FileNextChunkSend` class never assigns `this.tlv` at

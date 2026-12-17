@@ -18,16 +18,18 @@
 //   which is `Alarms`' id and was this file's own earlier mistake; see
 //   RESEARCH.md's 2026-12-17 correction). Its handshake-level request/
 //   response types are already ported in `FileUploadPackets.swift`
-//   (`FileInfoSendRequest`, etc.) -- this file isn't wired to call
-//   them yet, but that's a live-orchestration gap (same category as
-//   every other not-yet-driven sequence in this project), not a
-//   missing port. The one piece of `FileUpload` genuinely unported
-//   anywhere is the raw chunk-transfer step itself
-//   (`FileNextChunkSend`), flagged in `FileUploadPackets.swift`'s own
-//   header. Below, `contactsFileChunks`/`contactsFileUploadContent`
-//   model the JSON payload's own small length-prefixed binary framing
-//   -- the content carried once `FileUpload`'s handshake has finished,
-//   not a duplicate of that handshake.
+//   (`FileInfoSendRequest`, etc.), and the order those messages go
+//   back and forth in is ported in `FileUploadSequence.swift` -- this
+//   file isn't wired to call either one yet, but that's a
+//   live-orchestration gap (same category as every other not-yet-driven
+//   sequence in this project), not a missing port. The one piece of
+//   `FileUpload` genuinely unported anywhere is the raw chunk-transfer
+//   step itself (`FileNextChunkSend`), flagged in
+//   `FileUploadPackets.swift`'s own header. Below,
+//   `contactsFileChunks`/`contactsFileUploadContent` model the JSON
+//   payload's own small length-prefixed binary framing -- the content
+//   carried once `FileUpload`'s handshake has finished, not a
+//   duplicate of that handshake.
 //
 // This project has no contacts database of its own — that's host-app
 // territory — so `ContactsFileSourceContact` models exactly the three

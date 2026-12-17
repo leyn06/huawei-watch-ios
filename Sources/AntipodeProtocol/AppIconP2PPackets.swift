@@ -14,9 +14,10 @@
 // icon, the upload queue/state machine (`processNext`/`currentPackage`),
 // and `HuaweiUploadManager`'s file-upload wiring (the same `FileUpload`
 // service, `0x28` not `0x08`, whose handshake-level request/response
-// types `FileUploadPackets.swift` already ports but this file isn't
-// wired to call -- see `ContactsP2PPackets.swift`'s header and
-// RESEARCH.md's 2026-12-17 correction).
+// types and step order `FileUploadPackets.swift`/`FileUploadSequence.swift`
+// already port but this file isn't wired to call -- see
+// `ContactsP2PPackets.swift`'s header and RESEARCH.md's 2026-12-17
+// correction).
 // What *is* ported here, because none of it depends on Android: the
 // JSON message shapes themselves (`AppIconAnnounceRequest`/
 // `AppIconUploadResult` outgoing, `AppIconDeviceRequest`/
