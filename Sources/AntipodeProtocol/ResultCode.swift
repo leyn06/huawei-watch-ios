@@ -40,6 +40,21 @@
 // confirming `weatherAlternateSuccess` against the live source rather
 // than this header's earlier second-hand description of it.
 //
+// A third variant surfaced while porting `HuaweiWeatherManager.java`'s
+// own decision logic (`WeatherSyncSequence.swift`): `+10`
+// (`0x000186AA`), compared against this same tag in
+// `handleAsyncMessage`. Unlike `weatherAlternateSuccess`'s `+3` or the
+// unexplained live-captured `+4` above, this one is confirmed **not**
+// a result/status code being reported at all — it's the watch reusing
+// `WeatherDeviceRequest`'s own command id, in the opposite direction,
+// as an unsolicited "do you have fresh weather for me?" check, with
+// this tag's value serving as the discriminator rather than a result.
+// See `WeatherSyncSequence.weatherSyncRequestCode`'s own doc comment
+// for the full story. Not added as a `HuaweiResultCode` case here,
+// since by this reading it was never a *result* code in this
+// direction to begin with — it stays local to the one file that
+// actually interprets it that way.
+//
 // Ported from (the shared pattern observed across):
 //
 //     Gadgetbridge — devices/huawei/packets/Weather.java (the `+3` variant)
