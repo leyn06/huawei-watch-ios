@@ -212,9 +212,10 @@ final class WorkoutSyncSequenceTests: XCTestCase {
 
     func testAfterWorkoutTotalsStoredAbortsWhenDatabaseWriteFails() {
         let state = WorkoutSyncState()
-        let (next, event, action) = WorkoutSyncSequence.afterWorkoutTotalsStored(state, databaseId: nil, supportsNewSteps: false)
+        let (next, event, action, dataWasSkipped) = WorkoutSyncSequence.afterWorkoutTotalsStored(state, databaseId: nil, supportsNewSteps: false)
         XCTAssertEqual(event, .handleException(dataWasSkipped: false))
         XCTAssertNil(action)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertFalse(next.isSyncing)
     }
 
@@ -222,11 +223,27 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         var state = WorkoutSyncState()
         state.currentWorkoutNumbers = makeWorkoutNumbers(7, dataCount: 2)
         state.currentNumber = 5 // stale cursor from a previous workout
-        let (next, event, action) = WorkoutSyncSequence.afterWorkoutTotalsStored(state, databaseId: 42, supportsNewSteps: true)
+        let (next, event, action, dataWasSkipped) = WorkoutSyncSequence.afterWorkoutTotalsStored(state, databaseId: 42, supportsNewSteps: true)
         XCTAssertNil(event)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertEqual(next.currentDatabaseId, 42)
         XCTAssertEqual(next.currentNumber, 0)
         XCTAssertEqual(action, .requestWorkoutData(workoutNumber: 7, dataNumber: 0, supportsNewSteps: true))
+    }
+
+    func testAfterWorkoutTotalsStoredSurfacesDataWasSkippedWhenEveryStageIsImmediatelyExhausted() {
+        // A workout with zero samples in every stage cascades, in one
+        // call, straight from syncData through to
+        // finishSingleWorkoutSync -- the one place that produces a
+        // real dataWasSkipped value, here threaded all the way back
+        // out through afterWorkoutTotalsStored itself.
+        var state = WorkoutSyncState()
+        state.currentWorkoutNumbers = makeWorkoutNumbers(7, dataCount: 0, paceCount: 0, segmentsCount: 0, spO2Count: 0, sectionsCount: 0)
+        state.currentWorkoutMissingData = true
+        let (_, event, action, dataWasSkipped) = WorkoutSyncSequence.afterWorkoutTotalsStored(state, databaseId: 42, supportsNewSteps: false)
+        XCTAssertNil(event)
+        XCTAssertTrue(dataWasSkipped)
+        XCTAssertEqual(action, .beginGpsFilesDownload(workoutNumber: 7, databaseId: 42))
     }
 
     // MARK: - syncData / afterWorkoutData
@@ -235,8 +252,8 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         var state = WorkoutSyncState()
         state.currentWorkoutNumbers = makeWorkoutNumbers(1, dataCount: 10)
         state.currentNumber = 3
-        let (_, event, action) = WorkoutSyncSequence.syncData(state, supportsNewSteps: true)
-        XCTAssertNil(event)
+        let (_, action, dataWasSkipped) = WorkoutSyncSequence.syncData(state, supportsNewSteps: true)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertEqual(action, .requestWorkoutData(workoutNumber: 1, dataNumber: 3, supportsNewSteps: true))
     }
 
@@ -244,8 +261,8 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         var state = WorkoutSyncState()
         state.currentWorkoutNumbers = makeWorkoutNumbers(1, dataCount: 3, paceCount: 5)
         state.currentNumber = 3
-        let (next, event, action) = WorkoutSyncSequence.syncData(state, supportsNewSteps: false)
-        XCTAssertNil(event)
+        let (next, action, dataWasSkipped) = WorkoutSyncSequence.syncData(state, supportsNewSteps: false)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertEqual(next.currentNumber, 0)
         XCTAssertEqual(action, .requestWorkoutPace(workoutNumber: 1, paceNumber: 0))
     }
@@ -257,8 +274,8 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentNumber = 2
         state.retryCounter = 0
         let response = WorkoutDataResponse.stub(error: nil, workoutNumber: 1, dataNumber: 999, dataList: [])
-        let (next, event, action, storage) = WorkoutSyncSequence.afterWorkoutData(state, response: response, supportsNewSteps: false)
-        XCTAssertNil(event)
+        let (next, action, storage, dataWasSkipped) = WorkoutSyncSequence.afterWorkoutData(state, response: response, supportsNewSteps: false)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertNil(storage)
         XCTAssertEqual(next.retryCounter, 1)
         XCTAssertEqual(action, .requestWorkoutData(workoutNumber: 1, dataNumber: 2, supportsNewSteps: false))
@@ -271,7 +288,7 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentNumber = 2
         state.retryCounter = workoutSyncMaxRetries
         let response = WorkoutDataResponse.stub(error: 1, workoutNumber: 1, dataNumber: 2, dataList: [])
-        let (next, _, action, storage) = WorkoutSyncSequence.afterWorkoutData(state, response: response, supportsNewSteps: false)
+        let (next, action, storage, _) = WorkoutSyncSequence.afterWorkoutData(state, response: response, supportsNewSteps: false)
         XCTAssertNil(storage)
         XCTAssertTrue(next.currentWorkoutMissingData)
         XCTAssertEqual(next.currentNumber, 3)
@@ -287,8 +304,8 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.retryCounter = 2
         let sample = WorkoutDataSample()
         let response = WorkoutDataResponse.stub(error: nil, workoutNumber: 1, dataNumber: 2, dataList: [sample])
-        let (next, event, action, storage) = WorkoutSyncSequence.afterWorkoutData(state, response: response, supportsNewSteps: true)
-        XCTAssertNil(event)
+        let (next, action, storage, dataWasSkipped) = WorkoutSyncSequence.afterWorkoutData(state, response: response, supportsNewSteps: true)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertEqual(storage, .workoutData(databaseId: 5, dataList: [sample]))
         XCTAssertEqual(next.currentNumber, 3)
         XCTAssertEqual(next.retryCounter, 0)
@@ -300,7 +317,7 @@ final class WorkoutSyncSequenceTests: XCTestCase {
     func testSyncPaceAdvancesToSwimSegmentsWhenExhausted() {
         var state = WorkoutSyncState()
         state.currentWorkoutNumbers = makeWorkoutNumbers(1, paceCount: 0, segmentsCount: 4)
-        let (next, _, action) = WorkoutSyncSequence.syncPace(state)
+        let (next, action, _) = WorkoutSyncSequence.syncPace(state)
         XCTAssertEqual(next.currentNumber, 0)
         XCTAssertEqual(action, .requestWorkoutSwimSegments(workoutNumber: 1, segmentNumber: 0))
     }
@@ -311,8 +328,8 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentDatabaseId = 9
         state.currentNumber = 1
         let response = WorkoutPaceResponse(error: nil, workoutNumber: 1, paceNumber: 1, blocks: [])
-        let (next, event, action, storage) = WorkoutSyncSequence.afterWorkoutPace(state, response: response)
-        XCTAssertNil(event)
+        let (next, action, storage, dataWasSkipped) = WorkoutSyncSequence.afterWorkoutPace(state, response: response)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertEqual(storage, .workoutPace(databaseId: 9, blocks: [], paceNumber: 1))
         XCTAssertEqual(next.currentNumber, 2)
         XCTAssertEqual(action, .requestWorkoutPace(workoutNumber: 1, paceNumber: 2))
@@ -323,7 +340,7 @@ final class WorkoutSyncSequenceTests: XCTestCase {
     func testSyncSwimSegmentsAdvancesToSpO2WhenExhausted() {
         var state = WorkoutSyncState()
         state.currentWorkoutNumbers = makeWorkoutNumbers(1, segmentsCount: 0, spO2Count: 2)
-        let (next, _, action) = WorkoutSyncSequence.syncSwimSegments(state)
+        let (next, action, _) = WorkoutSyncSequence.syncSwimSegments(state)
         XCTAssertEqual(next.currentNumber, 0)
         XCTAssertEqual(action, .requestWorkoutSpO2(workoutNumber: 1, spO2Number: 0))
     }
@@ -334,8 +351,8 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentDatabaseId = 9
         state.currentNumber = 0
         let response = WorkoutSwimSegmentsResponse(error: nil, workoutNumber: 1, segmentNumber: 0, blocks: [])
-        let (next, event, action, storage) = WorkoutSyncSequence.afterWorkoutSwimSegments(state, response: response)
-        XCTAssertNil(event)
+        let (next, action, storage, dataWasSkipped) = WorkoutSyncSequence.afterWorkoutSwimSegments(state, response: response)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertEqual(storage, .workoutSwimSegments(databaseId: 9, blocks: [], segmentNumber: 0))
         XCTAssertEqual(next.currentNumber, 1)
         XCTAssertEqual(action, .requestWorkoutSwimSegments(workoutNumber: 1, segmentNumber: 1))
@@ -346,7 +363,7 @@ final class WorkoutSyncSequenceTests: XCTestCase {
     func testSyncSpO2AdvancesToSectionsWhenExhausted() {
         var state = WorkoutSyncState()
         state.currentWorkoutNumbers = makeWorkoutNumbers(1, spO2Count: 0, sectionsCount: 2)
-        let (next, _, action) = WorkoutSyncSequence.syncSpO2(state)
+        let (next, action, _) = WorkoutSyncSequence.syncSpO2(state)
         XCTAssertEqual(next.currentNumber, 0)
         XCTAssertEqual(action, .requestWorkoutSections(workoutNumber: 1, additionalDataNumber: 0))
     }
@@ -362,8 +379,8 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         // identity checks every sibling stage performs still succeeds
         // here, by design.
         let response = WorkoutSpO2Response(error: nil, spO2Number1: 999, spO2Number2: 999, blocks: [])
-        let (next, event, action, storage) = WorkoutSyncSequence.afterWorkoutSpO2(state, response: response)
-        XCTAssertNil(event)
+        let (next, action, storage, dataWasSkipped) = WorkoutSyncSequence.afterWorkoutSpO2(state, response: response)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertEqual(storage, .workoutSpO2(databaseId: 9, blocks: [], number: 2))
         XCTAssertEqual(next.currentNumber, 3)
         XCTAssertEqual(action, .requestWorkoutSpO2(workoutNumber: 1, spO2Number: 3))
@@ -376,7 +393,7 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentNumber = 2
         state.retryCounter = 0
         let response = WorkoutSpO2Response(error: 1, spO2Number1: 0, spO2Number2: 0, blocks: [])
-        let (next, _, action, storage) = WorkoutSyncSequence.afterWorkoutSpO2(state, response: response)
+        let (next, action, storage, _) = WorkoutSyncSequence.afterWorkoutSpO2(state, response: response)
         XCTAssertNil(storage)
         XCTAssertEqual(next.retryCounter, 1)
         XCTAssertEqual(action, .requestWorkoutSpO2(workoutNumber: 1, spO2Number: 2))
@@ -388,10 +405,19 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         var state = WorkoutSyncState()
         state.currentWorkoutNumbers = makeWorkoutNumbers(1, sectionsCount: 0)
         state.currentDatabaseId = 77
-        let (next, event, action) = WorkoutSyncSequence.syncSections(state)
-        XCTAssertNil(event)
+        let (next, action, dataWasSkipped) = WorkoutSyncSequence.syncSections(state)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertEqual(next.currentNumber, 0)
         XCTAssertEqual(action, .beginGpsFilesDownload(workoutNumber: 1, databaseId: 77))
+    }
+
+    func testSyncSectionsSurfacesDataWasSkippedFromFinishSingleWorkoutSync() {
+        var state = WorkoutSyncState()
+        state.currentWorkoutNumbers = makeWorkoutNumbers(1, sectionsCount: 0)
+        state.currentDatabaseId = 77
+        state.currentWorkoutMissingData = true
+        let (_, _, dataWasSkipped) = WorkoutSyncSequence.syncSections(state)
+        XCTAssertTrue(dataWasSkipped)
     }
 
     func testAfterWorkoutSectionsSpecialCasedErrorSkipsMissingDataFlag() {
@@ -401,7 +427,7 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentNumber = 1
         state.retryCounter = 0 // below max -- but 0x0001E079 still short-circuits
         let response = WorkoutSectionsResponse(error: 0x0001_E079, workoutId: 1, number: 1, blocks: [])
-        let (next, _, action, storage) = WorkoutSyncSequence.afterWorkoutSections(state, response: response)
+        let (next, action, storage, _) = WorkoutSyncSequence.afterWorkoutSections(state, response: response)
         XCTAssertNil(storage)
         XCTAssertFalse(next.currentWorkoutMissingData)
         XCTAssertEqual(next.currentNumber, 2)
@@ -416,7 +442,7 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentNumber = 1
         state.retryCounter = workoutSyncMaxRetries
         let response = WorkoutSectionsResponse(error: 1, workoutId: 1, number: 1, blocks: [])
-        let (next, _, action, storage) = WorkoutSyncSequence.afterWorkoutSections(state, response: response)
+        let (next, action, storage, _) = WorkoutSyncSequence.afterWorkoutSections(state, response: response)
         XCTAssertNil(storage)
         XCTAssertTrue(next.currentWorkoutMissingData)
         XCTAssertEqual(next.currentNumber, 2)
@@ -430,7 +456,7 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentNumber = 1
         state.retryCounter = 0
         let response = WorkoutSectionsResponse(error: 1, workoutId: 1, number: 1, blocks: [])
-        let (next, _, action, storage) = WorkoutSyncSequence.afterWorkoutSections(state, response: response)
+        let (next, action, storage, _) = WorkoutSyncSequence.afterWorkoutSections(state, response: response)
         XCTAssertNil(storage)
         XCTAssertFalse(next.currentWorkoutMissingData)
         XCTAssertEqual(next.currentNumber, 1)
@@ -444,8 +470,8 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentDatabaseId = 9
         state.currentNumber = 1
         let response = WorkoutSectionsResponse(error: nil, workoutId: 1, number: 1, blocks: [])
-        let (next, event, action, storage) = WorkoutSyncSequence.afterWorkoutSections(state, response: response)
-        XCTAssertNil(event)
+        let (next, action, storage, dataWasSkipped) = WorkoutSyncSequence.afterWorkoutSections(state, response: response)
+        XCTAssertFalse(dataWasSkipped)
         XCTAssertEqual(storage, .workoutSections(databaseId: 9, blocks: [], number: 1))
         XCTAssertEqual(next.currentNumber, 2)
         XCTAssertEqual(action, .requestWorkoutSections(workoutNumber: 1, additionalDataNumber: 2))
@@ -459,7 +485,7 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         state.currentDatabaseId = 55
         state.smallerTimeslotDepth = 2
         state.currentWorkoutMissingData = true
-        let (next, dataWasSkipped, action) = WorkoutSyncSequence.finishSingleWorkoutSync(state)
+        let (next, action, dataWasSkipped) = WorkoutSyncSequence.finishSingleWorkoutSync(state)
         XCTAssertTrue(dataWasSkipped)
         XCTAssertEqual(next.smallerTimeslotDepth, 1)
         XCTAssertEqual(action, .beginGpsFilesDownload(workoutNumber: 4, databaseId: 55))

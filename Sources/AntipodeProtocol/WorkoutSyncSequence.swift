@@ -368,27 +368,44 @@ public enum WorkoutSyncSequence {
     /// `WorkoutTotalsResponse` `afterWorkoutTotals` handed back as
     /// `pendingStorage`) and reports the resulting record id here. The
     /// only two-phase response handler in this file.
+    /// Note on the return shape: unlike every step before this one,
+    /// none of the functions from here through `finishSingleWorkoutSync`
+    /// ever produce a `WorkoutSyncCallback` event (`syncComplete`/
+    /// `handleTimeout`/`handleException`) -- the sync is still running,
+    /// just moving to the next data stage or the next workout. What
+    /// they *can* produce, only once, right at the bottom of this
+    /// chain, is `finishSingleWorkoutSync`'s own `dataWasSkipped` flag
+    /// (upstream's conditional `dataSkippedToast()`), which has nowhere
+    /// else to surface except by riding back up through every
+    /// intermediate call -- a workout with (for instance) zero pace
+    /// samples and zero everything-after-that can reach
+    /// `finishSingleWorkoutSync` in a single tail-call chain from any
+    /// of the stages below. So `event: WorkoutSyncCallback?` is dropped
+    /// from this group's return type in favor of `dataWasSkipped: Bool`,
+    /// which defaults to `false` and only ever becomes meaningful at
+    /// that one bottom call.
     public static func afterWorkoutTotalsStored(
         _ state: WorkoutSyncState,
         databaseId: Int64?,
         supportsNewSteps: Bool
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?) {
+    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?, dataWasSkipped: Bool) {
         guard let databaseId else {
-            return (resetState(state), .handleException(dataWasSkipped: state.currentWorkoutMissingData), nil)
+            return (resetState(state), .handleException(dataWasSkipped: state.currentWorkoutMissingData), nil, false)
         }
         var state = state
         state.currentDatabaseId = databaseId
         state.currentNumber = 0
-        return syncData(state, supportsNewSteps: supportsNewSteps)
+        let (nextState, action, dataWasSkipped) = syncData(state, supportsNewSteps: supportsNewSteps)
+        return (nextState, nil, action, dataWasSkipped)
     }
 
     /// Upstream's private `syncData`.
     public static func syncData(
         _ state: WorkoutSyncState,
         supportsNewSteps: Bool
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, dataWasSkipped: Bool) {
         guard let workoutNumbers = state.currentWorkoutNumbers else {
-            return (state, nil, nil) // structurally unreachable
+            return (state, nil, false) // structurally unreachable
         }
         guard state.currentNumber < Int(workoutNumbers.dataCount) else {
             var state = state
@@ -400,7 +417,7 @@ public enum WorkoutSyncSequence {
             dataNumber: Int16(truncatingIfNeeded: state.currentNumber),
             supportsNewSteps: supportsNewSteps
         )
-        return (state, nil, action)
+        return (state, action, false)
     }
 
     /// Upstream's private `handleData`.
@@ -408,9 +425,9 @@ public enum WorkoutSyncSequence {
         _ state: WorkoutSyncState,
         response: WorkoutDataResponse,
         supportsNewSteps: Bool
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?, dataWasSkipped: Bool) {
         guard let workoutNumbers = state.currentWorkoutNumbers, let databaseId = state.currentDatabaseId else {
-            return (state, nil, nil, nil) // structurally unreachable
+            return (state, nil, nil, false) // structurally unreachable
         }
         let hasError = response.error != nil
             || response.workoutNumber != workoutNumbers.workoutNumber
@@ -424,23 +441,23 @@ public enum WorkoutSyncSequence {
             } else {
                 state.retryCounter += 1
             }
-            let (nextState, event, action) = syncData(state, supportsNewSteps: supportsNewSteps)
-            return (nextState, event, action, nil)
+            let (nextState, action, dataWasSkipped) = syncData(state, supportsNewSteps: supportsNewSteps)
+            return (nextState, action, nil, dataWasSkipped)
         }
         var state = state
         state.retryCounter = 0
         let storageRequest = WorkoutSyncStorageRequest.workoutData(databaseId: databaseId, dataList: response.dataList)
         state.currentNumber += 1
-        let (nextState, event, action) = syncData(state, supportsNewSteps: supportsNewSteps)
-        return (nextState, event, action, storageRequest)
+        let (nextState, action, dataWasSkipped) = syncData(state, supportsNewSteps: supportsNewSteps)
+        return (nextState, action, storageRequest, dataWasSkipped)
     }
 
     /// Upstream's private `syncPace`.
     public static func syncPace(
         _ state: WorkoutSyncState
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, dataWasSkipped: Bool) {
         guard let workoutNumbers = state.currentWorkoutNumbers else {
-            return (state, nil, nil) // structurally unreachable
+            return (state, nil, false) // structurally unreachable
         }
         guard state.currentNumber < Int(workoutNumbers.paceCount) else {
             var state = state
@@ -451,16 +468,16 @@ public enum WorkoutSyncSequence {
             workoutNumber: workoutNumbers.workoutNumber,
             paceNumber: Int16(truncatingIfNeeded: state.currentNumber)
         )
-        return (state, nil, action)
+        return (state, action, false)
     }
 
     /// Upstream's private `handlePace`.
     public static func afterWorkoutPace(
         _ state: WorkoutSyncState,
         response: WorkoutPaceResponse
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?, dataWasSkipped: Bool) {
         guard let workoutNumbers = state.currentWorkoutNumbers, let databaseId = state.currentDatabaseId else {
-            return (state, nil, nil, nil) // structurally unreachable
+            return (state, nil, nil, false) // structurally unreachable
         }
         let hasError = response.error != nil
             || response.workoutNumber != workoutNumbers.workoutNumber
@@ -474,8 +491,8 @@ public enum WorkoutSyncSequence {
             } else {
                 state.retryCounter += 1
             }
-            let (nextState, event, action) = syncPace(state)
-            return (nextState, event, action, nil)
+            let (nextState, action, dataWasSkipped) = syncPace(state)
+            return (nextState, action, nil, dataWasSkipped)
         }
         var state = state
         state.retryCounter = 0
@@ -483,16 +500,16 @@ public enum WorkoutSyncSequence {
             databaseId: databaseId, blocks: response.blocks, paceNumber: response.paceNumber
         )
         state.currentNumber += 1
-        let (nextState, event, action) = syncPace(state)
-        return (nextState, event, action, storageRequest)
+        let (nextState, action, dataWasSkipped) = syncPace(state)
+        return (nextState, action, storageRequest, dataWasSkipped)
     }
 
     /// Upstream's private `syncSwimSegments`.
     public static func syncSwimSegments(
         _ state: WorkoutSyncState
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, dataWasSkipped: Bool) {
         guard let workoutNumbers = state.currentWorkoutNumbers else {
-            return (state, nil, nil) // structurally unreachable
+            return (state, nil, false) // structurally unreachable
         }
         guard state.currentNumber < Int(workoutNumbers.segmentsCount) else {
             var state = state
@@ -503,16 +520,16 @@ public enum WorkoutSyncSequence {
             workoutNumber: workoutNumbers.workoutNumber,
             segmentNumber: Int16(truncatingIfNeeded: state.currentNumber)
         )
-        return (state, nil, action)
+        return (state, action, false)
     }
 
     /// Upstream's private `handleSwimSegment`.
     public static func afterWorkoutSwimSegments(
         _ state: WorkoutSyncState,
         response: WorkoutSwimSegmentsResponse
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?, dataWasSkipped: Bool) {
         guard let workoutNumbers = state.currentWorkoutNumbers, let databaseId = state.currentDatabaseId else {
-            return (state, nil, nil, nil) // structurally unreachable
+            return (state, nil, nil, false) // structurally unreachable
         }
         let hasError = response.error != nil
             || response.workoutNumber != workoutNumbers.workoutNumber
@@ -526,8 +543,8 @@ public enum WorkoutSyncSequence {
             } else {
                 state.retryCounter += 1
             }
-            let (nextState, event, action) = syncSwimSegments(state)
-            return (nextState, event, action, nil)
+            let (nextState, action, dataWasSkipped) = syncSwimSegments(state)
+            return (nextState, action, nil, dataWasSkipped)
         }
         var state = state
         state.retryCounter = 0
@@ -535,16 +552,16 @@ public enum WorkoutSyncSequence {
             databaseId: databaseId, blocks: response.blocks, segmentNumber: response.segmentNumber
         )
         state.currentNumber += 1
-        let (nextState, event, action) = syncSwimSegments(state)
-        return (nextState, event, action, storageRequest)
+        let (nextState, action, dataWasSkipped) = syncSwimSegments(state)
+        return (nextState, action, storageRequest, dataWasSkipped)
     }
 
     /// Upstream's private `syncSpO2`.
     public static func syncSpO2(
         _ state: WorkoutSyncState
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, dataWasSkipped: Bool) {
         guard let workoutNumbers = state.currentWorkoutNumbers else {
-            return (state, nil, nil) // structurally unreachable
+            return (state, nil, false) // structurally unreachable
         }
         guard state.currentNumber < Int(workoutNumbers.spO2Count) else {
             var state = state
@@ -555,7 +572,7 @@ public enum WorkoutSyncSequence {
             workoutNumber: workoutNumbers.workoutNumber,
             spO2Number: Int16(truncatingIfNeeded: state.currentNumber)
         )
-        return (state, nil, action)
+        return (state, action, false)
     }
 
     /// Upstream's private `handleSpO2`.
@@ -574,9 +591,9 @@ public enum WorkoutSyncSequence {
     public static func afterWorkoutSpO2(
         _ state: WorkoutSyncState,
         response: WorkoutSpO2Response
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?, dataWasSkipped: Bool) {
         guard let databaseId = state.currentDatabaseId else {
-            return (state, nil, nil, nil) // structurally unreachable
+            return (state, nil, nil, false) // structurally unreachable
         }
         if response.error != nil {
             var state = state
@@ -587,8 +604,8 @@ public enum WorkoutSyncSequence {
             } else {
                 state.retryCounter += 1
             }
-            let (nextState, event, action) = syncSpO2(state)
-            return (nextState, event, action, nil)
+            let (nextState, action, dataWasSkipped) = syncSpO2(state)
+            return (nextState, action, nil, dataWasSkipped)
         }
         var state = state
         state.retryCounter = 0
@@ -598,16 +615,16 @@ public enum WorkoutSyncSequence {
             number: Int16(truncatingIfNeeded: state.currentNumber)
         )
         state.currentNumber += 1
-        let (nextState, event, action) = syncSpO2(state)
-        return (nextState, event, action, storageRequest)
+        let (nextState, action, dataWasSkipped) = syncSpO2(state)
+        return (nextState, action, storageRequest, dataWasSkipped)
     }
 
     /// Upstream's private `syncSections`.
     public static func syncSections(
         _ state: WorkoutSyncState
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, dataWasSkipped: Bool) {
         guard let workoutNumbers = state.currentWorkoutNumbers else {
-            return (state, nil, nil) // structurally unreachable
+            return (state, nil, false) // structurally unreachable
         }
         guard state.currentNumber < Int(workoutNumbers.sectionsCount) else {
             var state = state
@@ -618,7 +635,7 @@ public enum WorkoutSyncSequence {
             workoutNumber: workoutNumbers.workoutNumber,
             additionalDataNumber: Int16(truncatingIfNeeded: state.currentNumber)
         )
-        return (state, nil, action)
+        return (state, action, false)
     }
 
     /// Upstream's private `handleSections`. Like `handleSpO2` above,
@@ -638,9 +655,9 @@ public enum WorkoutSyncSequence {
     public static func afterWorkoutSections(
         _ state: WorkoutSyncState,
         response: WorkoutSectionsResponse
-    ) -> (state: WorkoutSyncState, event: WorkoutSyncCallback?, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, storageRequest: WorkoutSyncStorageRequest?, dataWasSkipped: Bool) {
         guard let databaseId = state.currentDatabaseId else {
-            return (state, nil, nil, nil) // structurally unreachable
+            return (state, nil, nil, false) // structurally unreachable
         }
         if let error = response.error {
             var state = state
@@ -653,8 +670,8 @@ public enum WorkoutSyncSequence {
             } else {
                 state.retryCounter += 1
             }
-            let (nextState, event, action) = syncSections(state)
-            return (nextState, event, action, nil)
+            let (nextState, action, dataWasSkipped) = syncSections(state)
+            return (nextState, action, nil, dataWasSkipped)
         }
         var state = state
         state.retryCounter = 0
@@ -664,8 +681,8 @@ public enum WorkoutSyncSequence {
             number: Int16(truncatingIfNeeded: state.currentNumber)
         )
         state.currentNumber += 1
-        let (nextState, event, action) = syncSections(state)
-        return (nextState, event, action, storageRequest)
+        let (nextState, action, dataWasSkipped) = syncSections(state)
+        return (nextState, action, storageRequest, dataWasSkipped)
     }
 
     /// Upstream's private `finishSingleWorkoutSync`, minus its own
@@ -681,15 +698,15 @@ public enum WorkoutSyncSequence {
     /// the confirmed comment/constant mismatch on the decrement below.
     public static func finishSingleWorkoutSync(
         _ state: WorkoutSyncState
-    ) -> (state: WorkoutSyncState, dataWasSkipped: Bool, action: WorkoutSyncAction?) {
+    ) -> (state: WorkoutSyncState, action: WorkoutSyncAction?, dataWasSkipped: Bool) {
         guard let workoutNumbers = state.currentWorkoutNumbers, let databaseId = state.currentDatabaseId else {
-            return (state, false, nil) // structurally unreachable
+            return (state, nil, false) // structurally unreachable
         }
         var state = state
         let dataWasSkipped = state.currentWorkoutMissingData
         state.smallerTimeslotDepth -= 1
         let action = WorkoutSyncAction.beginGpsFilesDownload(workoutNumber: workoutNumbers.workoutNumber, databaseId: databaseId)
-        return (state, dataWasSkipped, action)
+        return (state, action, dataWasSkipped)
     }
 
     /// Upstream's own `this::syncNextWorkout` method reference, passed
