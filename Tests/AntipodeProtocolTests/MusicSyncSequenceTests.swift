@@ -290,7 +290,15 @@ final class MusicSyncSequenceTests: XCTestCase {
 
     func testSyncPlayListMusicIndexDoneEmitsEmptyListOnFrameCountMismatch() {
         var state = MusicSyncState()
-        state.devicePlaylists = [MusicControlPlaylist(id: 3, name: "Odd", frameCount: 2)]
+        // A second playlist follows so that finishing this one doesn't
+        // also cascade into musicPlaylistMusicDone's own syncDone event
+        // (that cascade is covered separately by
+        // testSyncPlayListMusicIndexDoneEmitsBothPlaylistAndSyncDoneWhenLastPlaylistFinishes) --
+        // this test isolates just the empty-list-on-mismatch behavior.
+        state.devicePlaylists = [
+            MusicControlPlaylist(id: 3, name: "Odd", frameCount: 2),
+            MusicControlPlaylist(id: 4, name: "Second", frameCount: 1),
+        ]
         state.currentPlaylistIndex = 0
         // Only one frame arrived even though frameCount says 2 -- the quiet
         // data-loss case: upstream silently emits an empty list rather than
@@ -437,6 +445,7 @@ final class MusicSyncSequenceTests: XCTestCase {
     /// inner `||` short-circuit noted above.
     func testOnMusicListResponseKeepsPagingOnEmptyListWhenEndFrameDoesNotMatch() {
         var state = MusicSyncState()
+        state.syncMusicData = true
         state.frameCount = 10
         state.currentFrame = 3
         state.endFrame = 99

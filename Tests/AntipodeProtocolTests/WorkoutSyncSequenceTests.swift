@@ -116,7 +116,10 @@ final class WorkoutSyncSequenceTests: XCTestCase {
         let (next, event, action) = WorkoutSyncSequence.syncSmallerTimeslot(state)
         XCTAssertNil(event)
         XCTAssertEqual(next.smallerTimeslotDepth, 1)
-        XCTAssertEqual(next.queuedRequests, [WorkoutTimeRange(start: 0, end: 50), WorkoutTimeRange(start: 51, end: 101)])
+        // Both halves are queued, but syncNextFromQueue immediately pops
+        // the first one to become the new currentRequest/action, so only
+        // the second half is left waiting in the queue.
+        XCTAssertEqual(next.queuedRequests, [WorkoutTimeRange(start: 51, end: 101)])
         XCTAssertEqual(action, .requestWorkoutCount(start: 0, end: 50))
     }
 
