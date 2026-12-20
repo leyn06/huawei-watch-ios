@@ -62,7 +62,11 @@ final class MusicSyncSequenceTests: XCTestCase {
             .syncStarted(MusicSyncStartInfo(supportedFormats: "mp3,flac", availableSpace: 1_000, maxMusicCount: 50, maxPlaylistCount: 20))
         )
         // frameCount 3 > currentFrame 0, so it should request the first frame.
-        XCTAssertEqual(action, .requestMusicList(startFrame: 0, endFrame: 65_535))
+        // state.endFrame's default 65_535 is truncated to Int16 at the
+        // wire-action boundary via Int16(truncatingIfNeeded:) -- the
+        // same bit pattern reinterpreted as a signed Int16 is -1, not
+        // 65_535 itself, which doesn't fit in an Int16 at all.
+        XCTAssertEqual(action, .requestMusicList(startFrame: 0, endFrame: -1))
     }
 
     func testAfterMusicInfoParamsWithNilSupportedFormatsEmitsNilJoinedString() {
@@ -100,7 +104,9 @@ final class MusicSyncSequenceTests: XCTestCase {
         state.currentFrame = 2
         state.endFrame = 65_535
         let (_, action) = MusicSyncSequence.syncMusicList(state, supportsMoreMusic: false)
-        XCTAssertEqual(action, .requestMusicList(startFrame: 2, endFrame: 65_535))
+        // See the truncation note in testAfterMusicInfoParams... above:
+        // 65_535 truncated to Int16 is -1.
+        XCTAssertEqual(action, .requestMusicList(startFrame: 2, endFrame: -1))
     }
 
     func testSyncMusicListCapsCountAt250WhenDeviceSupportsMoreMusic() {
@@ -360,7 +366,8 @@ final class MusicSyncSequenceTests: XCTestCase {
 
         XCTAssertEqual(event, .musicListReceived([track(1)]))
         XCTAssertEqual(next.currentFrame, 1)
-        XCTAssertEqual(action, .requestMusicList(startFrame: 1, endFrame: 65_535))
+        // See the truncation note above: 65_535 truncated to Int16 is -1.
+        XCTAssertEqual(action, .requestMusicList(startFrame: 1, endFrame: -1))
     }
 
     func testOnMusicListResponseUpdatesEndFrameFromSecondEntryWhenListHasTwo() {
