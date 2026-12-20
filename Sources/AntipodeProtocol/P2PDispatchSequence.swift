@@ -70,6 +70,15 @@ private let p2pWakeAppSchemePrefixes = [
     "huaweischeme://healthapp/home/",
 ]
 
+/// The fixed scheme+host portion common to both prefixes above --
+/// *not* the same as either full prefix, since `/router/`/`/home/` are
+/// themselves part of the path `Uri.getPath()` would return (confirmed:
+/// for `huaweischeme://healthapp/router/device/screenshot`,
+/// `getPath()` is `/router/device/screenshot`, keeping the leading
+/// path segment rather than consuming it the way the guard's own match
+/// does).
+private let p2pWakeAppSchemeHost = "huaweischeme://healthapp"
+
 /// Upstream's four confirmed result codes across `handleLink` and
 /// `handleWakeApp`. All four are forwarded upstream as the same `int`
 /// to `sendAck`, but are kept as distinct cases here so a caller
@@ -116,13 +125,15 @@ public enum P2PDispatchSequence {
     /// Upstream's `handleLink`.
     public static func handleLink(_ link: String) -> P2PLinkDispatch {
         guard !link.isEmpty,
-            let prefix = p2pWakeAppSchemePrefixes.first(where: { link.hasPrefix($0) })
+            p2pWakeAppSchemePrefixes.contains(where: { link.hasPrefix($0) })
         else {
             return .unsupported
         }
-        // Keep the leading "/" of the path by dropping the prefix up
-        // to (not including) its own trailing slash.
-        let afterHost = link.dropFirst(prefix.count - 1)
+        // Drop only the fixed scheme+host, not the matched prefix's own
+        // "/router/"/"/home/" segment -- that segment is part of the
+        // path, not consumed by it (see p2pWakeAppSchemeHost's doc
+        // comment).
+        let afterHost = link.dropFirst(p2pWakeAppSchemeHost.count)
         let path = afterHost.prefix { $0 != "?" && $0 != "#" }
         return .wakeAppPath(String(path))
     }
