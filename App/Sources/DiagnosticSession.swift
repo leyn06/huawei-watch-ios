@@ -102,6 +102,20 @@ final class DiagnosticSession: NSObject, ObservableObject {
         }
     }
 
+    /// Decodes the answer to our own request (01/01) so the tester can tell at
+    /// a glance whether the ported format matches the watch.
+    private func describeLinkParams(_ packet: ReassembledHuaweiPacket) {
+        guard packet.serviceId == 0x01, packet.commandId == 0x01 else { return }
+        do {
+            let answer = try LinkParamsResponse(tlv: HuaweiTLV().parse(packet.payload))
+            log("   LinkParams reconnu : protocole \(answer.protocolVersion), tranche \(answer.sliceSize), "
+                + "mtu \(answer.mtu), mode \(answer.deviceSupportType), auth \(answer.authVersion)/\(answer.authAlgo), "
+                + "appairage \(answer.bondState), chiffrement \(answer.encryptMethod)")
+        } catch {
+            log("   réponse 01/01 non reconnue : \(error)")
+        }
+    }
+
     private func add(_ found: CBPeripheral, name: String?, note: String) {
         guard let name, !devices.contains(where: { $0.id == found.identifier }) else { return }
         devices.append(FoundDevice(peripheral: found, name: name, note: note))
@@ -193,6 +207,7 @@ extension DiagnosticSession: CBPeripheralDelegate {
                 if let packet = result.packet {
                     log(String(format: "   paquet %02X/%02X, %d octets de contenu",
                                packet.serviceId, packet.commandId, packet.payload.count))
+                    describeLinkParams(packet)
                 }
                 guard result.leftover.count < pending.count else { break }
                 pending = result.leftover

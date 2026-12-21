@@ -50,6 +50,7 @@ struct ContentView: View {
                     }
                 }
             }
+            .onChange(of: session.lines.count) { _ in copied = false }
             .navigationTitle("Diagnostic Montre")
         }
         .navigationViewStyle(.stack)

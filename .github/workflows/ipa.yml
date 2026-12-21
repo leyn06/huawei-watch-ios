@@ -24,6 +24,15 @@ jobs:
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/WatchDiagnostic.app Payload/
           zip -qry WatchDiagnostic-unsigned.ipa Payload
+      - name: Check the package
+        run: |
+          unzip -l WatchDiagnostic-unsigned.ipa
+          unzip -q WatchDiagnostic-unsigned.ipa -d check
+          APP=check/Payload/WatchDiagnostic.app
+          test -x "$APP/WatchDiagnostic"
+          lipo -archs "$APP/WatchDiagnostic" | grep -w arm64
+          plutil -extract NSBluetoothAlwaysUsageDescription raw "$APP/Info.plist"
+          plutil -extract CFBundleIdentifier raw "$APP/Info.plist"
       - uses: actions/upload-artifact@v4
         with:
           name: WatchDiagnostic-unsigned
