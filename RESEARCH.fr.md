@@ -936,6 +936,10 @@ Conservé tel quel : la conversion UUID vers identifiant supprime tous les `f`, 
 
 `ResponseManager.java` compare chaque paquet complet, sur l'identifiant de service et de commande, aux requêtes en attente, la première enregistrée en premier ; tout paquet sans correspondance est un message spontané de la montre. Une requête satisfaite est retirée, sauf si elle choisit de rester (les blocs de téléchargement de fichier et l'étalonnage du stress). En cas d'erreur d'analyse, l'amont abandonne le reste du morceau et tout paquet partiel. Le traitement des messages spontanés eux-mêmes (`AsynchronousResponse.java`) n'est pas encore porté.
 
+### 55. `UnsolicitedSequence.swift` : les messages que la montre envoie d'elle-même
+
+`AsynchronousResponse.java` est porté sous la forme d'un trieur (identifiants de service et de commande vers un type) et des décisions prises dans ce fichier même : trouver mon téléphone, boutons et volume de la musique, réponse aux appels, informations du téléphone, confirmation de cadran, état d'application. Conservé tel quel : une plage « ne pas déranger » qui passe minuit n'est jamais active ; un volume hors limites saute l'accusé de réception même si un appui sur un bouton a déjà été traité ; toute vérification d'autorisation reçoit la réponse 0.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

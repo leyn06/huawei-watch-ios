@@ -936,6 +936,10 @@ Kept as found: the UUID-to-id conversion removes every `f`, including real digit
 
 `ResponseManager.java` matches each complete packet on service id and command id against waiting requests, first registered first; anything unmatched is an unsolicited message from the watch. A matched request is removed unless it opts to stay (file-download blocks and stress calibration do). On a parse error upstream drops the rest of the chunk and any partial packet. Handling the unsolicited messages themselves (`AsynchronousResponse.java`) is not ported yet.
 
+### 55. `UnsolicitedSequence.swift`: messages the watch sends on its own
+
+`AsynchronousResponse.java` is ported as a sorter (service and command id to a kind) plus the decisions made in that file itself: find-phone, music buttons and volume, call answering, phone info, watchface confirmation, app status. Kept as found: a do-not-disturb window crossing midnight is never active; an out-of-range volume skips the acknowledgement even if a button press was already handled; every permission check is answered 0.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**
