@@ -932,6 +932,10 @@ Kept as found: the UUID-to-id conversion removes every `f`, including real digit
 
 **Correction:** `WatchfaceOperationRequest.payload` (ported earlier) accepted `"name_"`. Java's `split("_")` drops trailing empty strings, so upstream crashes on it. The port now throws. This matters because the manager builds exactly that string for a watchface it doesn't know.
 
+### 54. `ResponseRouting.swift`: which request a received packet belongs to
+
+`ResponseManager.java` matches each complete packet on service id and command id against waiting requests, first registered first; anything unmatched is an unsolicited message from the watch. A matched request is removed unless it opts to stay (file-download blocks and stress calibration do). On a parse error upstream drops the rest of the chunk and any partial packet. Handling the unsolicited messages themselves (`AsynchronousResponse.java`) is not ported yet.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

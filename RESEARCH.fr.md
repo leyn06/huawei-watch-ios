@@ -932,6 +932,10 @@ Conservé tel quel : la conversion UUID vers identifiant supprime tous les `f`, 
 
 **Correction :** `WatchfaceOperationRequest.payload` (porté plus tôt) acceptait `"nom_"`. Le `split("_")` de Java supprime les chaînes vides finales, donc l'amont plante dessus. Le portage lève désormais une erreur. C'est important, car le gestionnaire construit exactement cette chaîne pour un cadran qu'il ne connaît pas.
 
+### 54. `ResponseRouting.swift` : à quelle requête appartient un paquet reçu
+
+`ResponseManager.java` compare chaque paquet complet, sur l'identifiant de service et de commande, aux requêtes en attente, la première enregistrée en premier ; tout paquet sans correspondance est un message spontané de la montre. Une requête satisfaite est retirée, sauf si elle choisit de rester (les blocs de téléchargement de fichier et l'étalonnage du stress). En cas d'erreur d'analyse, l'amont abandonne le reste du morceau et tout paquet partiel. Le traitement des messages spontanés eux-mêmes (`AsynchronousResponse.java`) n'est pas encore porté.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**
