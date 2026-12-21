@@ -940,6 +940,10 @@ Conservé tel quel : la conversion UUID vers identifiant supprime tous les `f`, 
 
 `AsynchronousResponse.java` est porté sous la forme d'un trieur (identifiants de service et de commande vers un type) et des décisions prises dans ce fichier même : trouver mon téléphone, boutons et volume de la musique, réponse aux appels, informations du téléphone, confirmation de cadran, état d'application. Conservé tel quel : une plage « ne pas déranger » qui passe minuit n'est jamais active ; un volume hors limites saute l'accusé de réception même si un appui sur un bouton a déjà été traité ; toute vérification d'autorisation reçoit la réponse 0.
 
+### 56. `SyncStateSequence.swift` : quelles synchronisations sont en cours
+
+`HuaweiSyncState.java` ne laisse démarrer les synchronisations d'activité et d'entraînement que si rien d'autre ne tourne, tandis que celles de P2P, de stress et d'ECG tournent en parallèle. Conservé tel quel : les quatre indicateurs qui retirent le type activité de la file vérifient chacun un ensemble différent des autres (l'arrêt de la synchro d'activité ignore l'ECG ; l'arrêt de l'ECG ignore le stress). La récupération suivante de la file doit être lancée avant de recalculer l'état occupé.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**

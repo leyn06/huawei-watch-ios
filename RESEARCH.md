@@ -940,6 +940,10 @@ Kept as found: the UUID-to-id conversion removes every `f`, including real digit
 
 `AsynchronousResponse.java` is ported as a sorter (service and command id to a kind) plus the decisions made in that file itself: find-phone, music buttons and volume, call answering, phone info, watchface confirmation, app status. Kept as found: a do-not-disturb window crossing midnight is never active; an out-of-range volume skips the acknowledgement even if a button press was already handled; every permission check is answered 0.
 
+### 56. `SyncStateSequence.swift`: which syncs are running
+
+`HuaweiSyncState.java` allows activity and workout syncs to start only when nothing else runs, while P2P, stress and ECG syncs run alongside. Kept as found: the four flags that dequeue the activity type each check a different set of the others (stopping the activity sync ignores ECG; stopping ECG ignores stress). The queued fetch must run before the busy state is recomputed.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**
