@@ -214,7 +214,11 @@ public enum WatchfaceOperationRequest {
     /// throws rather than silently defaulting, unlike the sibling
     /// `WatchfaceConfirmRequest.payload` below.
     public static func payload(fileName: String, operation: WatchfaceOperationCode) throws -> [UInt8] {
-        let parts = fileName.split(separator: "_", omittingEmptySubsequences: false)
+        // Corrected 2026-12-21: Java's `split("_")` drops *trailing*
+        // empty strings, so `"name_"` yields one element and crashes
+        // upstream too. An earlier version of this port accepted it.
+        var parts = fileName.split(separator: "_", omittingEmptySubsequences: false)
+        while parts.last?.isEmpty == true { parts.removeLast() }
         guard parts.count > 1 else {
             throw InvalidWatchfaceFileNameError(fileName: fileName)
         }

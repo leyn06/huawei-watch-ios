@@ -924,6 +924,14 @@ Comprehensive tests (`FileDownloadSequenceTests.swift`, 65 cases) cover every fu
 
 One tuple-shape bug was caught and fixed before any build attempt, by the same kind of deliberate post-write review that found a Foundation-import near-miss in `P2PDispatchSequence.swift`: `startDownload`'s "unknown file type" branch tail-calls `resetThenStartDownload` (plural `events`), but `startDownload` itself had initially been declared with a singular `event: FileDownloadEvent?` return — the exact class of bug `WorkoutSyncSequence.swift` only caught via CI. Fixed by converting `startDownload`'s own signature to the uniform plural shape used throughout this file. A second error surfaced during test-writing itself, not CI or the production code: a first draft of `testAfterFileCompleteSentOrdinaryResetWhenNextFilenameNotInSameList` queued a *supported* old-sync file behind the one that fell through the shortcut's filename guard, then wrongly asserted the resulting cascade would hit an empty queue — tracing the actual call chain by hand (the queued file is a legitimate, previously-unexamined-in-this-test old-sync type, so `startDownload`'s own cascade finds a real re-init action for it rather than running out of queue) caught the mistake before the test was ever run, and the assertions were corrected to expect that re-init action instead.
 
+### 53. `WatchfaceSequence.swift`: the watchface manager, and a correction to an earlier port
+
+`HuaweiWatchfaceManager.java` is a short chain (list, then names, then publish; activate or delete, then list again) plus a theme-version/screen table and the file-name/UUID helpers. Every failure path upstream only logs, so none needs modelling. XML theme parsing stays with the host.
+
+Kept as found: the UUID-to-id conversion removes every `f`, including real digits, and one file name that can't form a UUID aborts the whole list.
+
+**Correction:** `WatchfaceOperationRequest.payload` (ported earlier) accepted `"name_"`. Java's `split("_")` drops trailing empty strings, so upstream crashes on it. The port now throws. This matters because the manager builds exactly that string for a watchface it doesn't know.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

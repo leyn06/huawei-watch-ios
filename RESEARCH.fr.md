@@ -924,6 +924,14 @@ Des tests complets (`FileDownloadSequenceTests.swift`, 65 cas) couvrent chaque f
 
 Un bogue de forme de tuple a été repéré et corrigé avant toute tentative de compilation, par le même genre de relecture délibérée après écriture qui avait déjà trouvé une quasi-erreur d'import de Foundation dans `P2PDispatchSequence.swift` : la branche « type de fichier inconnu » de `startDownload` appelle en position terminale `resetThenStartDownload` (événements pluriels), mais `startDownload` elle-même avait d'abord été déclarée avec un retour singulier `event: FileDownloadEvent?` — exactement la catégorie de bogue que `WorkoutSyncSequence.swift` n'avait repérée que via la CI. Corrigé en convertissant la propre signature de `startDownload` vers la forme plurielle uniforme utilisée dans tout le fichier. Une seconde erreur a surgi pendant la rédaction des tests elle-même, ni dans la CI ni dans le code de production : une première version de `testAfterFileCompleteSentOrdinaryResetWhenNextFilenameNotInSameList` mettait en file un fichier en ancienne synchro *pris en charge* derrière celui qui échouait à la garde de nom de fichier du raccourci, puis affirmait à tort que la cascade résultante tomberait sur une file vide — retracer la chaîne d'appels réelle à la main (le fichier mis en file est d'un type ancienne-synchro légitime, jamais examiné auparavant dans ce test précis, si bien que la propre cascade de `startDownload` trouve une véritable action de réinitialisation pour lui plutôt que de manquer de file) a permis de repérer l'erreur avant même que le test ne soit exécuté, et les assertions ont été corrigées pour attendre cette action de réinitialisation à la place.
 
+### 53. `WatchfaceSequence.swift` : le gestionnaire de cadrans, et une correction d'un portage antérieur
+
+`HuaweiWatchfaceManager.java` est une courte chaîne (liste, puis noms, puis publication ; activation ou suppression, puis liste à nouveau), plus une table version de thème/écran et les utilitaires nom de fichier/UUID. En amont, chaque chemin d'échec se contente de journaliser, donc aucun n'a à être modélisé. L'analyse XML du thème reste à l'hôte.
+
+Conservé tel quel : la conversion UUID vers identifiant supprime tous les `f`, y compris les vrais chiffres, et un seul nom de fichier ne pouvant former un UUID annule toute la liste.
+
+**Correction :** `WatchfaceOperationRequest.payload` (porté plus tôt) acceptait `"nom_"`. Le `split("_")` de Java supprime les chaînes vides finales, donc l'amont plante dessus. Le portage lève désormais une erreur. C'est important, car le gestionnaire construit exactement cette chaîne pour un cadran qu'il ne connaît pas.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**
