@@ -11,7 +11,7 @@ An independent, open-source iOS client for Huawei fitness wearables (starting wi
 
 Goal: talk to the watch directly from your own iPhone app — read health data in real time, write it straight into Apple HealthKit, and (where the transport allows it) handle on-watch actions like quick-reply messages — without depending on the official Huawei Health app.
 
-## Status: protocol research + Swift port in progress, first CoreBluetooth transport written, no app yet
+## Status: protocol research + Swift port in progress, first CoreBluetooth transport written, a diagnostic app in [App/](App/README.md), not yet tried on the watch
 
 **The original blocker is resolved**: a real Watch Fit 4, scanned directly from an iPhone with a generic BLE tool (no Huawei app, no MFi), exposes a usable custom GATT service (`0xFE86`) — and live BLE traffic captured off the real device matches this project's from-scratch protocol port byte-for-byte (magic byte, length field, slicing, encrypted-envelope TLV tags). See [open question #1](./RESEARCH.md#open-questions) in `RESEARCH.md` for the full evidence trail.
 
