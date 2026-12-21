@@ -433,7 +433,7 @@ final class FileDownloadSequenceTests: XCTestCase {
             .put(0x03, UInt8(1))
             .put(0x04, Int32(10)))
         let (_, events, _) = FileDownloadSequence.afterFileDownloadInitNewSync(state, response: response)
-        guard case .downloadException(.mismatch(.fileType), _) = events.first else {
+        guard case .downloadException(.mismatch(.fileType), _)? = events.first else {
             return XCTFail("expected a fileType mismatch for an unrecognized response byte")
         }
     }
@@ -634,7 +634,7 @@ final class FileDownloadSequenceTests: XCTestCase {
         request.maxBlockSize = 200
         state.current = request
         let (_, action) = FileDownloadSequence.downloadNextFileBlock(state)
-        guard case let .sendFileBlockNewSync(blockRequest)? = action else {
+        guard case let .sendFileBlockNewSync(blockRequest) = action else {
             return XCTFail("expected .sendFileBlockNewSync")
         }
         XCTAssertNil(blockRequest.dictId)
