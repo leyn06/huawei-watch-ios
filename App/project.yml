@@ -1,0 +1,31 @@
+# XcodeGen definition of the diagnostic app. The .xcodeproj is generated in CI
+# (and ignored by git).
+name: WatchDiagnostic
+options:
+  bundleIdPrefix: io.github.leyn06
+  deploymentTarget:
+    iOS: "15.0"
+packages:
+  WatchCore:
+    path: ..
+targets:
+  WatchDiagnostic:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: WatchCore
+        product: AntipodeProtocol
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Diagnostic Montre
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        NSBluetoothAlwaysUsageDescription: Pour se connecter à la montre et afficher ses réponses.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.leyn06.watchdiagnostic
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"

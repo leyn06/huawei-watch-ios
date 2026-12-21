@@ -3,3 +3,5 @@
 *.xcodeproj
 .DS_Store
 xcuserdata/
+App/Info.plist
+build/
