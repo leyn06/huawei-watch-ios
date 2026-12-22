@@ -12,6 +12,11 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+      # The image's default Xcode is 16.x; Liquid Glass needs the iOS 26 SDK.
+      - name: Select Xcode 26
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project
@@ -35,6 +40,8 @@ jobs:
           lipo -archs "$APP/WatchDiagnostic" | grep -w arm64
           plutil -extract NSBluetoothAlwaysUsageDescription raw "$APP/Info.plist"
           plutil -extract CFBundleIdentifier raw "$APP/Info.plist"
+          # iOS only turns Liquid Glass on for apps built with the 26 SDK or later.
+          plutil -extract DTSDKName raw "$APP/Info.plist" | grep -E '^iphoneos(2[6-9]|[3-9][0-9])'
       # Same app, ad-hoc signed so that the HealthKit entitlement travels with
       # the binary: tools that request capabilities read it from there.
       - name: Package the HealthKit variant

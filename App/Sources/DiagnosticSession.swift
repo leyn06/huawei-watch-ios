@@ -39,6 +39,7 @@ final class DiagnosticSession: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        logHeader()
         central = CBCentralManager(delegate: self, queue: nil)
     }
 
@@ -48,7 +49,23 @@ final class DiagnosticSession: NSObject, ObservableObject {
         lines.append("\(clock.string(from: Date()))  \(message)")
     }
 
-    func clearLog() { lines = [] }
+    func clearLog() {
+        lines = []
+        logHeader()
+    }
+
+    /// First line of the journal, so that a pasted log says where it comes from.
+    private func logHeader() {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        var info = utsname()
+        uname(&info)
+        let model = withUnsafeBytes(of: info.machine) {
+            String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
+        }
+        log("Diagnostic Montre \(version), iOS \(system.majorVersion).\(system.minorVersion)."
+            + "\(system.patchVersion), \(model)")
+    }
 
     func scan() {
         guard central.state == .poweredOn else {
