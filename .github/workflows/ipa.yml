@@ -7,7 +7,9 @@ on:
 
 jobs:
   ipa:
-    runs-on: macos-15
+    # Intel runner: the arm64 macOS pool repeatedly failed to pick this job up
+    # ("capacity constraints", 2026-12-22). The app is still built for arm64.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
@@ -33,7 +35,21 @@ jobs:
           lipo -archs "$APP/WatchDiagnostic" | grep -w arm64
           plutil -extract NSBluetoothAlwaysUsageDescription raw "$APP/Info.plist"
           plutil -extract CFBundleIdentifier raw "$APP/Info.plist"
+      # Same app, ad-hoc signed so that the HealthKit entitlement travels with
+      # the binary: tools that request capabilities read it from there.
+      - name: Package the HealthKit variant
+        run: |
+          mkdir healthkit
+          cp -R Payload healthkit/
+          APP=healthkit/Payload/WatchDiagnostic.app
+          codesign --force --sign - --generate-entitlement-der --entitlements App/HealthKit.entitlements "$APP"
+          codesign -d --entitlements - --xml "$APP" | grep com.apple.developer.healthkit
+          (cd healthkit && zip -qry ../WatchDiagnostic-healthkit.ipa Payload)
       - uses: actions/upload-artifact@v4
         with:
           name: WatchDiagnostic-unsigned
           path: WatchDiagnostic-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WatchDiagnostic-healthkit
+          path: WatchDiagnostic-healthkit.ipa

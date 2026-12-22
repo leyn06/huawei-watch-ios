@@ -24,6 +24,8 @@ targets:
         CFBundleVersion: "1"
         UILaunchScreen: {}
         NSBluetoothAlwaysUsageDescription: Pour se connecter à la montre et afficher ses réponses.
+        NSHealthShareUsageDescription: Pour vérifier que l'app peut accéder à Apple Santé.
+        NSHealthUpdateUsageDescription: Pour vérifier que l'app peut écrire dans Apple Santé.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.leyn06.watchdiagnostic

@@ -36,6 +36,11 @@ struct ContentView: View {
                         }
                     }
                 }
+                Section(header: Text("Apple Santé")) {
+                    Button("Tester l'accès") {
+                        HealthCheck.run { session.log($0) }
+                    }
+                }
                 Section(header: Text("Journal")) {
                     Button(copied ? "Copié" : "Copier le journal") {
                         UIPasteboard.general.string = session.logText

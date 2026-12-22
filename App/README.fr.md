@@ -15,6 +15,24 @@ essayée sur une vraie montre.
    demandent un ordinateur pour la première installation). La signature d'un
    identifiant Apple gratuit dure 7 jours.
 
+## Apple Santé
+
+La survie de HealthKit au sideload dépend de l'outil. D'après la lecture de leur
+code le 22/12/2026 (non testé sur un appareil) :
+
+| Outil (commit lu) | Demande HealthKit à Apple avec un identifiant gratuit |
+| --- | --- |
+| iloader, via `isideload` (`aa13fec`) | Non : seulement les groupes d'apps et la mémoire étendue |
+| Impactor (`2ba32ea`) | Oui, si l'autorisation est dans le binaire |
+| xtool (`6aa880a`) | Oui, si l'autorisation est dans le binaire |
+
+Des retours d'autres projets indiquent que SideStore et Sideloadly la perdent aussi.
+
+Pour tester, installer l'artefact `WatchDiagnostic-healthkit` (même app, signée
+« ad hoc » pour que l'autorisation soit dans le binaire) avec Impactor, puis
+toucher **Tester l'accès**. Le journal dit si le profil de signature contient
+HealthKit et si iOS a accepté la demande. Aucune donnée de santé n'est lue ni écrite.
+
 ## Tester
 
 1. Fermer Huawei Health, ouvrir l'app, toucher **Rechercher la montre** et la choisir.
