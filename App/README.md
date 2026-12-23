@@ -43,7 +43,11 @@ and whether iOS accepted the request. No health data is read or written.
 
 1. Close Huawei Health, open the app, tap **Rechercher la montre** in the Montre
    tab, pick the watch.
-2. Wait for the two subscriptions (Journal tab), then send `LinkParams` on FE01,
-   then on FE05. If nothing answers, retry with the tag 0x06 switch on.
+2. Wait for the two subscriptions, then tap **Test automatique**. It sends
+   `LinkParams` on each channel, without and then with tag 0x06, and after an
+   answer asks for the device status. Neither request starts a pairing in
+   Gadgetbridge's sequence; neither has been tried on a real watch. The lines
+   starting with **Bilan** in the journal give the result. The manual send
+   buttons are still there.
 3. Tap **Copier le journal** in the Journal tab. The log can contain device identifiers: check it
    before sharing it publicly.

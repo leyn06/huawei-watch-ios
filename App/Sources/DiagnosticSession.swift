@@ -22,13 +22,20 @@ final class DiagnosticSession: NSObject, ObservableObject {
     @Published private(set) var status = "Initialisation"
     @Published private(set) var lines: [String] = []
     @Published private(set) var writable: [String] = []
+    /// Every subscription has been answered, so an answer can be received.
+    @Published private(set) var ready = false
+    @Published private(set) var testing = false
 
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
     private var writeCharacteristics: [String: CBCharacteristic] = [:]
     private var reassemblers: [String: HuaweiPacketReassembler] = [:]
+    private var awaitedSubscriptions: Set<String> = []
+    private var probe: HandshakeProbe?
+    private var probeTimer: DispatchWorkItem?
 
     private let service = CBUUID(string: "FE86")
+    private let answerDelay: TimeInterval = 5
 
     private let clock: DateFormatter = {
         let formatter = DateFormatter()
@@ -73,8 +80,11 @@ final class DiagnosticSession: NSObject, ObservableObject {
             return
         }
         devices = []
-        // A watch already connected to the phone no longer advertises.
-        for known in central.retrieveConnectedPeripherals(withServices: [service]) {
+        // A watch already connected to the phone no longer advertises. The two
+        // standard services (device information, battery) catch it if iOS
+        // does not list it under FE86.
+        let lookup = [service, CBUUID(string: "180A"), CBUUID(string: "180F")]
+        for known in central.retrieveConnectedPeripherals(withServices: lookup) {
             add(known, name: known.name, note: "déjà connectée à l'iPhone")
         }
         // Unfiltered: it is not confirmed that the watch advertises FE86.
@@ -96,9 +106,83 @@ final class DiagnosticSession: NSObject, ObservableObject {
     func disconnect() {
         if let peripheral { central.cancelPeripheralConnection(peripheral) }
         peripheral = nil
+        forgetConnection()
+    }
+
+    private func forgetConnection() {
+        stopTest(because: "connexion perdue")
         writeCharacteristics = [:]
         reassemblers = [:]
+        awaitedSubscriptions = []
         writable = []
+        ready = false
+    }
+
+    /// Runs `HandshakeProbe`: two read-only requests, on every channel.
+    func runAutomaticTest() {
+        guard ready, !testing else { return }
+        var new = HandshakeProbe(writeCharacteristics: writable)
+        log("Test automatique : début")
+        testing = true
+        let step = new.start()
+        probe = new
+        follow(step)
+    }
+
+    private func follow(_ step: HandshakeProbe.Step) {
+        switch step {
+        case .keepWaiting:
+            return
+        case .send(let request):
+            let name = request.kind == .linkParams ? "LinkParams" : "DeviceStatus"
+            log("Essai \(name) sur \(request.characteristic)\(request.tagSix ? " avec le tag 0x06" : "")")
+            send(request.frames, to: request.characteristic)
+            probeTimer?.cancel()
+            let timer = DispatchWorkItem { [weak self] in
+                guard let self, var probe = self.probe else { return }
+                self.log("Pas de réponse en \(Int(self.answerDelay)) secondes")
+                let next = probe.timeOut()
+                self.probe = probe
+                self.follow(next)
+            }
+            probeTimer = timer
+            DispatchQueue.main.asyncAfter(deadline: .now() + answerDelay, execute: timer)
+        case .finished:
+            summarize()
+            endTest()
+        }
+    }
+
+    private func stopTest(because reason: String) {
+        guard testing else { return }
+        log("Test automatique interrompu : \(reason)")
+        summarize()
+        endTest()
+    }
+
+    private func endTest() {
+        probeTimer?.cancel()
+        probeTimer = nil
+        probe = nil
+        testing = false
+    }
+
+    /// The lines that matter in a pasted journal.
+    private func summarize() {
+        guard let probe else { return }
+        guard let answer = probe.linkParams, let request = probe.answeredRequest else {
+            log("Bilan : aucune réponse LinkParams reconnue (essais : \(probe.linkParamsAttempts), "
+                + "réponses illisibles : \(probe.unrecognizedAnswers))")
+            return
+        }
+        log("Bilan : LinkParams répondu (envoi \(request.characteristic), réponse "
+            + "\(probe.answerCharacteristic ?? "?"), tag 0x06 \(request.tagSix ? "oui" : "non"))")
+        log("Bilan : \(describe(answer))")
+        if let status = probe.deviceStatus {
+            log("Bilan : DeviceStatus répondu, statut \(status.status.map { String($0) } ?? "absent")")
+        } else {
+            log("Bilan : pas de réponse DeviceStatus reconnue")
+        }
     }
 
     /// Sends the first pairing request (service 0x01, command 0x01), unencrypted.
@@ -113,6 +197,14 @@ final class DiagnosticSession: NSObject, ObservableObject {
             commandId: 0x01,
             payload: request.buildRequestTLV().serialize()
         )
+        send(frames, to: uuid)
+    }
+
+    private func send(_ frames: [[UInt8]], to uuid: String) {
+        guard let peripheral, let characteristic = writeCharacteristics[uuid] else {
+            log("Pas de caractéristique \(uuid)")
+            return
+        }
         for frame in frames {
             log("→ \(uuid)  \(hex(frame))")
             peripheral.writeValue(Data(frame), for: characteristic, type: .withoutResponse)
@@ -125,12 +217,16 @@ final class DiagnosticSession: NSObject, ObservableObject {
         guard packet.serviceId == 0x01, packet.commandId == 0x01 else { return }
         do {
             let answer = try LinkParamsResponse(tlv: HuaweiTLV().parse(packet.payload))
-            log("   LinkParams reconnu : protocole \(answer.protocolVersion), tranche \(answer.sliceSize), "
-                + "mtu \(answer.mtu), mode \(answer.deviceSupportType), auth \(answer.authVersion)/\(answer.authAlgo), "
-                + "appairage \(answer.bondState), chiffrement \(answer.encryptMethod)")
+            log("   LinkParams reconnu : \(describe(answer))")
         } catch {
             log("   réponse 01/01 non reconnue : \(error)")
         }
+    }
+
+    private func describe(_ answer: LinkParamsResponse) -> String {
+        "protocole \(answer.protocolVersion), tranche \(answer.sliceSize), mtu \(answer.mtu), "
+            + "mode \(answer.deviceSupportType), auth \(answer.authVersion)/\(answer.authAlgo), "
+            + "appairage \(answer.bondState), chiffrement \(answer.encryptMethod)"
     }
 
     private func add(_ found: CBPeripheral, name: String?, note: String) {
@@ -172,8 +268,7 @@ extension DiagnosticSession: CBCentralManagerDelegate {
         guard peripheral == nil || gone.identifier == peripheral?.identifier else { return }
         status = "Déconnecté"
         log("Déconnecté \(error?.localizedDescription ?? "")")
-        writable = []
-        writeCharacteristics = [:]
+        forgetConnection()
     }
 }
 
@@ -196,6 +291,7 @@ extension DiagnosticSession: CBPeripheralDelegate {
                 writable = writeCharacteristics.keys.sorted()
             }
             if characteristic.properties.contains(.notify) {
+                awaitedSubscriptions.insert(uuid)
                 peripheral.setNotifyValue(true, for: characteristic)
             }
         }
@@ -207,6 +303,9 @@ extension DiagnosticSession: CBPeripheralDelegate {
             log("Abonnement \(uuid) refusé : \(error.localizedDescription)")
         } else {
             log("Abonnement \(uuid) : \(characteristic.isNotifying ? "actif" : "inactif")")
+        }
+        if awaitedSubscriptions.remove(uuid) != nil {
+            ready = awaitedSubscriptions.isEmpty && !writable.isEmpty
         }
     }
 
@@ -225,6 +324,11 @@ extension DiagnosticSession: CBPeripheralDelegate {
                     log(String(format: "   paquet %02X/%02X, %d octets de contenu",
                                packet.serviceId, packet.commandId, packet.payload.count))
                     describeLinkParams(packet)
+                    if var probe {
+                        let next = probe.receive(packet, from: uuid)
+                        self.probe = probe
+                        follow(next)
+                    }
                 }
                 guard result.leftover.count < pending.count else { break }
                 pending = result.leftover

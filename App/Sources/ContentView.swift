@@ -59,7 +59,7 @@ private struct WatchTab: View {
             if !session.devices.isEmpty {
                 deviceList
             }
-            linkParamsTest
+            watchTest
         }
     }
 
@@ -85,20 +85,32 @@ private struct WatchTab: View {
         .card()
     }
 
-    private var linkParamsTest: some View {
+    private var watchTest: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Test LinkParams").font(.headline)
-            Toggle("Ajouter le tag 0x06", isOn: $includeTagSix)
-            if session.writable.isEmpty {
-                Text("Les boutons d'envoi apparaissent une fois la montre connectée.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            Text("Test de la montre").font(.headline)
+            Button { session.runAutomaticTest() } label: {
+                Label(session.testing ? "Test en cours…" : "Test automatique", systemImage: "wand.and.stars")
+                    .frame(maxWidth: .infinity)
             }
-            ForEach(session.writable, id: \.self) { uuid in
-                Button { session.sendLinkParams(to: uuid, includeTagSix: includeTagSix) } label: {
-                    Label("Envoyer sur \(uuid)", systemImage: "paperplane").frame(maxWidth: .infinity)
+            .prominentGlassButton()
+            .disabled(!session.ready || session.testing)
+            Text(session.ready
+                 ? "Essaie les deux canaux (30 secondes au plus), puis écrit un bilan dans le Journal."
+                 : "Disponible une fois la montre connectée.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            if !session.writable.isEmpty {
+                Divider()
+                Text("Envoi manuel").font(.subheadline.weight(.semibold))
+                Toggle("Ajouter le tag 0x06", isOn: $includeTagSix)
+                ForEach(session.writable, id: \.self) { uuid in
+                    Button { session.sendLinkParams(to: uuid, includeTagSix: includeTagSix) } label: {
+                        Label("Envoyer sur \(uuid)", systemImage: "paperplane").frame(maxWidth: .infinity)
+                    }
+                    .glassButton()
+                    .disabled(session.testing)
                 }
-                .prominentGlassButton()
             }
         }
         .card()

@@ -27,6 +27,7 @@ La couche protocole ci-dessous est indépendante du transport : du Swift pur qui
 - **`EncryptedEnvelope.swift`** — enveloppe et désenveloppe les trois tags qui se trouvent entre un payload TLV en clair et les primitives crypto ci-dessus.
 - **`Commands.swift`** — la carte complète des IDs de service/commande, transcrite directement depuis le source.
 - **`PairingSequence.swift`** — l'ordre des opérations pour appairer et configurer un appareil (paramètres de lien → statut de l'appareil → HiChain ou authentification simple → la file de configuration post-appairage), sous forme de logique de séquencement pure et testable.
+- **`HandshakeProbe.swift`** — le premier contact automatisé qu'utilise l'app de diagnostic : `LinkParams` sur chaque caractéristique d'écriture, puis l'état de l'appareil sur celle qui a répondu. Il s'arrête avant tout ce qui lancerait un appairage.
 - **`FitnessHistory.swift`** — analyse les enregistrements d'historique de pas et de sommeil relus depuis la montre.
 - **`FitnessConfiguration.swift`** — construit les requêtes de profil utilisateur et d'objectif de pas quotidien envoyées à la montre.
 - **`HealthKitMapping.swift`** — fait correspondre les échantillons de fitness analysés aux types et unités d'échantillon HealthKit (la moitié indépendante de la plateforme de l'export HealthKit ; voir [`HEALTHKIT_MAPPING.md`](./HEALTHKIT_MAPPING.fr.md) pour la conception complète, y compris ce qui a encore besoin d'une vraie cible iOS).

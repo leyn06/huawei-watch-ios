@@ -20,8 +20,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Diagnostic Montre
-        CFBundleShortVersionString: "0.2"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "0.3"
+        CFBundleVersion: "3"
         UILaunchScreen: {}
         NSBluetoothAlwaysUsageDescription: Pour se connecter à la montre et afficher ses réponses.
         NSHealthShareUsageDescription: Pour vérifier que l'app peut accéder à Apple Santé.

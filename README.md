@@ -27,6 +27,7 @@ The protocol layer below is transport-agnostic: pure Swift that encodes, decodes
 - **`EncryptedEnvelope.swift`** — wraps and unwraps the three-tag envelope that sits between a plaintext TLV payload and the crypto primitives above.
 - **`Commands.swift`** — the full service/command ID map, transcribed directly from source.
 - **`PairingSequence.swift`** — the order of operations for pairing and configuring a device (link params → device status → HiChain or simple auth → the post-bond configuration queue), as pure, testable sequencing logic.
+- **`HandshakeProbe.swift`** — the automated first contact used by the diagnostic app: `LinkParams` on each write characteristic, then the device status on the one that answered. It stops before anything that would start a pairing.
 - **`FitnessHistory.swift`** — parses step and sleep history records read back from the watch.
 - **`FitnessConfiguration.swift`** — builds the user-profile and daily-step-goal requests sent to the watch.
 - **`HealthKitMapping.swift`** — maps parsed fitness samples onto HealthKit sample kinds and units (the platform-agnostic half of HealthKit export; see [`HEALTHKIT_MAPPING.md`](./HEALTHKIT_MAPPING.md) for the full design, including what still needs a real iOS target).

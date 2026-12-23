@@ -44,7 +44,11 @@ HealthKit et si iOS a accepté la demande. Aucune donnée de santé n'est lue ni
 
 1. Fermer Huawei Health, ouvrir l'app, toucher **Rechercher la montre** dans
    l'onglet Montre et la choisir.
-2. Attendre les deux abonnements (onglet Journal), puis envoyer `LinkParams` sur
-   FE01, puis sur FE05. Sans réponse, réessayer avec le tag 0x06 activé.
+2. Attendre les deux abonnements, puis toucher **Test automatique**. Il envoie
+   `LinkParams` sur chaque canal, sans puis avec le tag 0x06, et après une
+   réponse demande l'état de l'appareil. Dans la séquence de Gadgetbridge, aucune
+   des deux requêtes ne lance l'appairage ; aucune n'a été essayée sur une vraie
+   montre. Les lignes **Bilan** du journal donnent le résultat. Les boutons
+   d'envoi manuel sont toujours là.
 3. Toucher **Copier le journal** dans l'onglet Journal. Il peut contenir des identifiants d'appareil :
    le vérifier avant de le partager publiquement.
