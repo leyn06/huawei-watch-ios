@@ -12,7 +12,9 @@ jobs:
     # second, "configuration ... is not supported") — macos-15 is the
     # current stable replacement label (vs. macos-latest/macos-26, which
     # will move again without warning when GitHub repoints "latest").
-    runs-on: macos-15
+    # Since 2026-12-22 jobs on the arm64 pool are sometimes never picked up
+    # ("capacity constraints"), so use the Intel image, as ipa.yml does.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Swift version
