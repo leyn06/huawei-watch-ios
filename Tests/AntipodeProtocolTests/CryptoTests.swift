@@ -80,6 +80,9 @@ final class CryptoTests: XCTestCase {
                 "a0ca9d85214470b604a1e090882aa337c7f58a2d0b6dc65195af13fc8fcb09b956583c62d1d080cb4af09aad902c67e3cf66ee7eb0a82ee80045fff8c9c0746e"),
             3: ("393c7411cbd797f0ed6cdd8dc4d7a960771ae0d24ed5569c05010ecd1d88b7445d4caf5a3fcd8bccdd58d3ce2b2e2c531bcd4ec68d1acb16ffac5daea6f5fb2e",
                 "97696454d2862f60ee3e05ad1f0e8b1a7c698b4e8730f0bed8f247653d90195c0c655e43416237160bb0f5f8332e0181047f8b1ed3086be93b68d3c1a8e0280d"),
+            // Version 4: the v1 secret, and its own challenge message.
+            4: ("409ce59e9893593b9c2649b929859162c547f5f48da60a9e47a3db6465d6bacb85f0def0ac664b646e414761253f714be1d4d78b9842200448017b8e55f9b759",
+                "e71d2b840b3143a14335bd9cac879f81f1ebfbeaada617d3ba188b2fdbab59712f8b9f2b6e93db48d399b44f51070e871d327e389135de9afc493b26f70f70b2"),
         ]
         for (version, vectors) in expected {
             let crypto = HuaweiCrypto(authVersion: version)

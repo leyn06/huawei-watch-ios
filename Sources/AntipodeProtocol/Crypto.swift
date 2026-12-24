@@ -120,6 +120,9 @@ public struct HuaweiCrypto {
     public static let messageResponse: [UInt8] = [0x01, 0x10]
     /// Message mixed into the digest when sending our challenge.
     public static let messageChallenge: [UInt8] = [0x01, 0x00]
+    /// Replaces `messageChallenge` for auth version 4 outside HiChain (upstream:
+    /// "used on honor health devices").
+    public static let messageChallengeV4: [UInt8] = [0x04, 0x00]
 
     /// Upstream's `ENCRYPTION_COUNTER_MAX`. See `initializationVector` for
     /// why this is `UInt32.max` here rather than a literal copy.
@@ -127,8 +130,9 @@ public struct HuaweiCrypto {
 
     // MARK: - Negotiated parameters
 
-    /// Negotiated auth protocol version (1, 2 or 3; anything but 1 and 2
-    /// behaves as 3 for the digest secret, anything but 1 as 2/3 for keys).
+    /// Negotiated auth protocol version (1 to 4). For the digest secret 4
+    /// behaves as 1, and anything else but 1 and 2 as 3; for keys anything
+    /// but 1 behaves as 2/3.
     public let authVersion: Int
     /// Auth algorithm byte (`0x01` selects PBKDF2 in the HiChain-Lite digest).
     public let authAlgo: UInt8
@@ -185,7 +189,7 @@ public struct HuaweiCrypto {
 
     var digestSecret: [UInt8] {
         switch authVersion {
-        case 1: return Self.digestSecretV1
+        case 1, 4: return Self.digestSecretV1
         case 2: return Self.digestSecretV2
         default: return Self.digestSecretV3
         }
@@ -230,7 +234,8 @@ public struct HuaweiCrypto {
     /// Our challenge to the device. Returns `nil` when the mode needs a
     /// secret key and none is given (upstream returns `null`).
     public func digestChallenge(secretKey: [UInt8]?, nonce: [UInt8]) throws -> [UInt8]? {
-        try digest(message: Self.messageChallenge, secretKey: secretKey, nonce: nonce)
+        let message = authVersion == 4 && authMode != 0x02 ? Self.messageChallengeV4 : Self.messageChallenge
+        return try digest(message: message, secretKey: secretKey, nonce: nonce)
     }
 
     /// Our answer to the device's challenge. Same `nil` rule as

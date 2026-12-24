@@ -14,7 +14,9 @@
 // The order and the parameters follow Gadgetbridge
 // (service/devices/huawei/HuaweiSupportProvider.java, `initializeDevice*`,
 // and requests/Get{LinkParams,SecurityNegotiation,Pincode,Auth,BondParams,
-// Bond,HiChain}Request.java), along the path it takes for a BLE device.
+// Bond,HiChain}Request.java). Upstream branches on the device type, and
+// declares the Watch Fit 4 a Bluetooth Classic (`br`) one, so that is the
+// default here; which branch the watch expects over BLE is not known.
 // It has no tests of its own yet, and has never been run against a real
 // watch: CI only shows that it compiles.
 //
@@ -72,6 +74,8 @@ public enum PairingFailure: Error, Equatable {
     /// The answer could not be read, or failed a cryptographic check.
     case badAnswer(PairingDriver.Stage)
     case watchReportedError(PairingDriver.Stage, code: Int)
+    /// `DeviceStatus` answered a value Gadgetbridge has no branch for.
+    case unsupportedDeviceStatus(Int)
     /// `SecurityNegotiation` named a mode Gadgetbridge has no branch for.
     case unknownAuthType(Int)
     /// Normal mode derives the bonding key from the watch's Bluetooth
@@ -82,6 +86,7 @@ public enum PairingFailure: Error, Equatable {
 public struct PairingDriver {
     public enum Stage: Equatable {
         case linkParams
+        case deviceStatus
         case securityNegotiation
         case pinCode
         case hiChain(HuaweiHiChainOperation, step: Int)
@@ -92,6 +97,7 @@ public struct PairingDriver {
         var commandId: UInt8 {
             switch self {
             case .linkParams: return DeviceConfigCommand.linkParams.rawValue
+            case .deviceStatus: return DeviceConfigCommand.deviceStatus.rawValue
             case .securityNegotiation: return DeviceConfigCommand.securityNegotiation.rawValue
             case .pinCode: return 0x2C
             case .hiChain: return 0x28
@@ -136,6 +142,7 @@ public struct PairingDriver {
     static let groupId = "7B0BC0CBCE474F6C238D9661C63400B797B166EA7849B3A370FC73A9A236E989"
 
     private let identity: PairingIdentity
+    private let deviceType: HuaweiDeviceType
     private let phoneModel: String
     private let watchAddress: String?
     private let maximumFrameLength: Int
@@ -156,12 +163,15 @@ public struct PairingDriver {
 
     /// - Parameters:
     ///   - secretKey: the key of an earlier pairing with this watch, if any.
-    ///   - watchAddress: the watch's Bluetooth address, only used in Normal mode.
+    ///   - deviceType: the branch of upstream's sequence to follow.
+    ///   - watchAddress: the watch's Bluetooth address, only used to bond in
+    ///     Normal mode (`ble` and `aw` devices).
     ///   - maximumFrameLength: the longest write the transport accepts.
     public init(
         identity: PairingIdentity,
         secretKey: [UInt8]? = nil,
         watchAddress: String? = nil,
+        deviceType: HuaweiDeviceType = .br,
         phoneModel: String = "iPhone",
         maximumFrameLength: Int = 0xF4,
         random: @escaping (Int) -> [UInt8] = PairingDriver.systemRandom,
@@ -170,6 +180,7 @@ public struct PairingDriver {
         self.identity = identity
         self.secretKey = secretKey
         self.watchAddress = watchAddress
+        self.deviceType = deviceType
         self.phoneModel = phoneModel
         self.maximumFrameLength = maximumFrameLength
         self.random = random
@@ -182,7 +193,7 @@ public struct PairingDriver {
     }
 
     public mutating func start() -> Action {
-        send(.linkParams, LinkParamsRequest(deviceType: .ble).buildRequestTLV())
+        send(.linkParams, LinkParamsRequest(deviceType: deviceType).buildRequestTLV())
     }
 
     public mutating func timeOut() -> Action {
@@ -221,6 +232,7 @@ public struct PairingDriver {
             let tlv = try HuaweiTLV().parse(packet.payload)
             switch stage {
             case .linkParams: return try receiveLinkParams(tlv)
+            case .deviceStatus: return try receiveDeviceStatus(tlv)
             case .securityNegotiation: return try receiveSecurityNegotiation(tlv)
             case .pinCode: return try receivePinCode(tlv)
             case .hiChain(let operation, let step): return try receiveHiChain(tlv, operation, step)
@@ -286,6 +298,23 @@ public struct PairingDriver {
 
     private mutating func receiveLinkParams(_ tlv: HuaweiTLV) throws -> Action {
         link = try LinkParamsResponse(tlv: tlv)
+        // Upstream skips this question for BLE devices only.
+        guard deviceType == .ble else {
+            return send(.deviceStatus, DeviceStatusRequest(askStatus: true).buildRequestTLV())
+        }
+        return negotiate()
+    }
+
+    private mutating func receiveDeviceStatus(_ tlv: HuaweiTLV) throws -> Action {
+        // An absent status counts as -1, as upstream does for the AW70.
+        let status = Int(try DeviceStatusResponse(tlv: tlv).status ?? -1)
+        guard (-1...1).contains(status) else {
+            throw PairingFailure.unsupportedDeviceStatus(status)
+        }
+        return negotiate()
+    }
+
+    private mutating func negotiate() -> Action {
         if authMode == 0 {
             mode = .normal
             stage = nil
@@ -431,6 +460,8 @@ public struct PairingDriver {
               digest.count >= 32, Array(digest[0..<32]) == answer else {
             throw PairingFailure.badAnswer(.auth)
         }
+        // In Normal mode only BLE and AW devices go on to bond.
+        if mode == .normal, deviceType != .ble, deviceType != .aw { return succeed() }
         let request = BondParamsRequest(clientSerial: identity.serial, mac: Array(identity.address.utf8))
         return send(.bondParams, request.buildRequestTLV())
     }
