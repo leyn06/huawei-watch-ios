@@ -244,8 +244,18 @@ public final class HuaweiTLV {
         (try? bytes(tag)) ?? defaultValue
     }
 
+    /// A value shorter than the type asked for throws rather than traps: these
+    /// bytes come from the watch.
+    private func bytes(_ tag: UInt8, atLeast count: Int) throws -> [UInt8] {
+        let value = try bytes(tag)
+        guard value.count >= count else {
+            throw TLVParseError("tag \(tag) is \(value.count) bytes, need \(count)")
+        }
+        return value
+    }
+
     public func byte(_ tag: UInt8) throws -> UInt8 {
-        try bytes(tag)[0]
+        try bytes(tag, atLeast: 1)[0]
     }
 
     /// Mirrors Java's two-argument `getByte(tag, defaultValue)`: unlike
@@ -258,21 +268,21 @@ public final class HuaweiTLV {
     }
 
     public func bool(_ tag: UInt8) throws -> Bool {
-        try bytes(tag)[0] == 1
+        try byte(tag) == 1
     }
 
     public func int32(_ tag: UInt8) throws -> Int32 {
-        let b = try bytes(tag)
+        let b = try bytes(tag, atLeast: 4)
         return b.withUnsafeBytes { $0.load(as: Int32.self) }.bigEndian
     }
 
     public func int16(_ tag: UInt8) throws -> Int16 {
-        let b = try bytes(tag)
+        let b = try bytes(tag, atLeast: 2)
         return b.withUnsafeBytes { $0.load(as: Int16.self) }.bigEndian
     }
 
     public func int64(_ tag: UInt8) throws -> Int64 {
-        let b = try bytes(tag)
+        let b = try bytes(tag, atLeast: 8)
         return b.withUnsafeBytes { $0.load(as: Int64.self) }.bigEndian
     }
 
@@ -325,14 +335,12 @@ public final class HuaweiTLV {
     /// it does **not** fall through to a 4-byte `ByteBuffer.getInt()`
     /// read the way the single-argument overload's own `default:`
     /// branch does. That matters because the single-argument version
-    /// would crash for a 3-byte or 0-byte value (an unchecked
-    /// `BufferUnderflowException` in Java; a fatal trap in this port's
-    /// `int32(_:)`, which demands exactly 4 bytes), where this
-    /// two-argument version instead safely returns a real 3-byte value
-    /// or `defaultValue` respectively. `(try? asInteger(tag)) ??
-    /// defaultValue` would NOT reproduce this -- it would still crash
-    /// on those lengths rather than defaulting, since the crash
-    /// happens before any error is thrown to catch.
+    /// would fail for a 3-byte or 0-byte value (an unchecked
+    /// `BufferUnderflowException` in Java; a thrown `TLVParseError` in
+    /// this port's `int32(_:)`), where this two-argument version instead
+    /// returns a real 3-byte value or `defaultValue` respectively.
+    /// `(try? asInteger(tag)) ?? defaultValue` would NOT reproduce this:
+    /// it would default for the 3-byte value too.
     public func asInteger(_ tag: UInt8, default defaultValue: Int) -> Int {
         guard let b = try? bytes(tag), !b.isEmpty, b.count <= 4 else {
             return defaultValue

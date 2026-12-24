@@ -183,7 +183,7 @@ public struct HuaweiCrypto {
 
     // MARK: - Challenge / response digests
 
-    private var digestSecret: [UInt8] {
+    var digestSecret: [UInt8] {
         switch authVersion {
         case 1: return Self.digestSecretV1
         case 2: return Self.digestSecretV2

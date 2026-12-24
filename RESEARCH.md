@@ -944,6 +944,15 @@ Kept as found: the UUID-to-id conversion removes every `f`, including real digit
 
 `HuaweiSyncState.java` allows activity and workout syncs to start only when nothing else runs, while P2P, stress and ECG syncs run alongside. Kept as found: the four flags that dequeue the activity type each check a different set of the others (stopping the activity sync ignores ECG; stopping ECG ignores stress). The queued fetch must run before the busy state is recomputed.
 
+### 57. `PairingDriver.swift`: running a whole pairing
+
+The state machine that was missing between the packet builders and the Bluetooth layer. It follows `HuaweiSupportProvider.initializeDevice*` and the pairing requests along the BLE path, in all three modes (full HiChain, HiChain-Lite, Normal). **It has no tests yet and has never met a watch.**
+
+- It pauses at `needsConfirmation` after `LinkParams` (and `SecurityNegotiation`), before anything that pairs.
+- In a full HiChain, two keys come out and only one is kept. The token decrypted at step 3 is what upstream stores (`supportProvider.setSecretKey`). The key derived at the end of the bind cycle only goes to `paramsProvider`, in memory, to encrypt that connection. A first draft mixed them up.
+- Normal mode derives the bonding key from the watch's Bluetooth address, which CoreBluetooth does not reveal. Unless the watch answers "skip bond", the driver stops with `watchAddressNeeded`.
+- Writes are cut to the smaller of the watch's slice size and the transport's limit.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

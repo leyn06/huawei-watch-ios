@@ -944,6 +944,15 @@ Conservé tel quel : la conversion UUID vers identifiant supprime tous les `f`, 
 
 `HuaweiSyncState.java` ne laisse démarrer les synchronisations d'activité et d'entraînement que si rien d'autre ne tourne, tandis que celles de P2P, de stress et d'ECG tournent en parallèle. Conservé tel quel : les quatre indicateurs qui retirent le type activité de la file vérifient chacun un ensemble différent des autres (l'arrêt de la synchro d'activité ignore l'ECG ; l'arrêt de l'ECG ignore le stress). La récupération suivante de la file doit être lancée avant de recalculer l'état occupé.
 
+### 57. `PairingDriver.swift` : dérouler un appairage complet
+
+L'automate qui manquait entre les constructeurs de paquets et la couche Bluetooth. Il suit `HuaweiSupportProvider.initializeDevice*` et les requêtes d'appairage sur le chemin BLE, dans les trois modes (HiChain complet, HiChain-Lite, Normal). **Il n'a pas encore de tests et n'a jamais rencontré de montre.**
+
+- Il s'arrête sur `needsConfirmation` après `LinkParams` (et `SecurityNegotiation`), avant tout ce qui appaire.
+- En HiChain complet, deux clés sortent et une seule est conservée. Le jeton déchiffré à l'étape 3 est ce que Gadgetbridge enregistre (`supportProvider.setSecretKey`). La clé dérivée à la fin du cycle « bind » va seulement dans `paramsProvider`, en mémoire, pour chiffrer cette connexion. Une première version les confondait.
+- Le mode Normal dérive la clé de liaison de l'adresse Bluetooth de la montre, que CoreBluetooth ne révèle pas. Sauf si la montre répond « pas de liaison », l'automate s'arrête avec `watchAddressNeeded`.
+- Les écritures sont découpées selon la plus petite des deux limites : la taille de tranche de la montre et celle du transport.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**
