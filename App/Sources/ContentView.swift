@@ -157,7 +157,7 @@ private struct LogTab: View {
                     Color.clear.frame(height: 1).id("end")
                 }
                 .onAppear { proxy.scrollTo("end", anchor: .bottom) }
-                .onChange(of: session.lines.count) { _ in proxy.scrollTo("end", anchor: .bottom) }
+                .onChange(of: session.lines.last) { _ in proxy.scrollTo("end", anchor: .bottom) }
             }
             .safeAreaInset(edge: .bottom) { actions }
             .background(Backdrop())
