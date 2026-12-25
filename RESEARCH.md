@@ -954,6 +954,24 @@ The state machine that was missing between the packet builders and the Bluetooth
 - On the `ble` and `aw` paths, Normal mode derives the bonding key from the watch's Bluetooth address, which CoreBluetooth does not reveal. Unless the watch answers "skip bond", the driver stops there with `watchAddressNeeded`.
 - Writes are cut to the smaller of the watch's slice size and the transport's limit.
 
+### 58. Messages from the watch on an iPhone: what iOS allows (web research, 2026-12-25)
+
+Nothing in this section was tried on a device. It is what Apple's and Huawei's own pages say, plus what follows from it.
+
+**Other apps' notifications.** Since iOS 26.5, Apple has had an official route for third-party accessories to receive iPhone notifications and send replies back: [Accessory Notifications](https://developer.apple.com/documentation/accessorynotifications). Its limits:
+
+- Development and testing work in any region, but an installed customer app can only use it on a phone located in the EU and signed in with an EU Apple Account.
+- The accessory is paired with AccessorySetupKit, and the app ships app extensions with their own entitlements.
+- The system encrypts each notification for the accessory. The app's [transport extension](https://developer.apple.com/documentation/accessorytransportextension) relays it without being able to read it, and **the accessory itself decrypts** (HPKE, [key exchange](https://developer.apple.com/documentation/accessorytransportextension/securitymessage)).
+
+The last point is the blocker here: the watch runs Huawei's firmware, which this project cannot change. So there is no supported route for this app to forward other apps' notifications to the watch through this framework. Only Huawei could add it (firmware plus Huawei Health). No confirmation that Huawei has done so was found. Huawei's [message help page](https://consumer.huawei.com/en/support/content/en-us15958509/) still says SMS reply is not supported with an iPhone, though it may predate iOS 26.5.
+
+Also not confirmed: whether a free Apple Account can sign the three entitlements at all. One developer [reported](https://developer.apple.com/forums/thread/821150) that the portal only offered one of them on the iOS 26.5 beta.
+
+**Notifications the app sends itself.** This needs none of the above, since it is this app's own data over its own Bluetooth link. Pushing a notification (service `0x02`, command `0x01`, `NotificationsPackets.swift`) and reading the watch's reply (command `0x10`, `NotificationReplyPackets.swift`) are both ported. Upstream only handles a reply when the watch declares expand capability 73 (`HuaweiState.supportsNotificationsReplyActions`). The reply could then be passed on to a service with an API the app may call (Telegram or e-mail, for instance). iOS does not let an app send an SMS or iMessage without the user confirming on the phone.
+
+Untested and needed before building on it: whether the Watch Fit 4 offers a reply on a notification pushed by an iOS app, and whether it sends command `0x10` back. Pairing has to work first.
+
 ## Open questions
 
 ### #1 — Does the Watch Fit 4 expose a BLE path usable from iOS, and if so what does it look like? — **RESOLVED (2026-12-02): yes**

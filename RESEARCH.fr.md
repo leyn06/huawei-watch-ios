@@ -954,6 +954,24 @@ L'automate qui manquait entre les constructeurs de paquets et la couche Bluetoot
 - Sur les chemins `ble` et `aw`, le mode Normal dérive la clé de liaison de l'adresse Bluetooth de la montre, que CoreBluetooth ne révèle pas. Sauf si la montre répond « pas de liaison », l'automate s'arrête là avec `watchAddressNeeded`.
 - Les écritures sont découpées selon la plus petite des deux limites : la taille de tranche de la montre et celle du transport.
 
+### 58. Messages depuis la montre sur iPhone : ce qu'iOS permet (recherche web, 2026-12-25)
+
+Rien dans cette section n'a été essayé sur un appareil. C'est ce que disent les pages d'Apple et de Huawei, et ce qui en découle.
+
+**Les notifications des autres apps.** Depuis iOS 26.5, Apple propose une voie officielle pour que des accessoires tiers reçoivent les notifications de l'iPhone et renvoient des réponses : [Accessory Notifications](https://developer.apple.com/documentation/accessorynotifications). Ses limites :
+
+- Le développement et les tests marchent dans toute région, mais une app installée chez un client ne peut s'en servir que sur un téléphone situé dans l'UE et connecté à un compte Apple de l'UE.
+- L'accessoire est jumelé avec AccessorySetupKit, et l'app embarque des extensions avec leurs propres entitlements.
+- Le système chiffre chaque notification pour l'accessoire. L'[extension de transport](https://developer.apple.com/documentation/accessorytransportextension) de l'app la relaie sans pouvoir la lire, et **c'est l'accessoire lui-même qui déchiffre** (HPKE, [échange de clés](https://developer.apple.com/documentation/accessorytransportextension/securitymessage)).
+
+Ce dernier point bloque ici : la montre fait tourner le firmware de Huawei, que ce projet ne peut pas modifier. Il n'y a donc pas de voie prise en charge pour que cette app transmette à la montre les notifications des autres apps par ce framework. Seul Huawei pourrait l'ajouter (firmware et Huawei Santé). Aucune confirmation que Huawei l'ait fait n'a été trouvée. La [page d'aide de Huawei sur les messages](https://consumer.huawei.com/en/support/content/en-us15958509/) dit toujours que la réponse aux SMS n'est pas prise en charge avec un iPhone, mais elle est peut-être antérieure à iOS 26.5.
+
+Pas confirmé non plus : si un compte Apple gratuit peut seulement signer les trois entitlements. Un développeur a [signalé](https://developer.apple.com/forums/thread/821150) que le portail n'en proposait qu'un sur la bêta d'iOS 26.5.
+
+**Les notifications que l'app envoie elle-même.** Ceci ne demande rien de tout ça, puisque ce sont les données de l'app sur sa propre liaison Bluetooth. L'envoi d'une notification (service `0x02`, commande `0x01`, `NotificationsPackets.swift`) et la lecture de la réponse de la montre (commande `0x10`, `NotificationReplyPackets.swift`) sont tous deux portés. En amont, une réponse n'est traitée que si la montre déclare la capacité étendue 73 (`HuaweiState.supportsNotificationsReplyActions`). La réponse pourrait ensuite être transmise à un service doté d'une API que l'app a le droit d'appeler (Telegram ou e-mail, par exemple). iOS ne laisse pas une app envoyer un SMS ou un iMessage sans que l'utilisateur confirme sur le téléphone.
+
+Pas testé, et à vérifier avant de construire dessus : la Watch Fit 4 propose-t-elle de répondre à une notification envoyée par une app iOS, et renvoie-t-elle la commande `0x10` ? Il faut d'abord que l'appairage marche.
+
 ## Questions ouvertes
 
 ### #1 — La Watch Fit 4 expose-t-elle un chemin BLE utilisable depuis iOS, et si oui, à quoi ressemble-t-il ? — **RÉSOLU (2026-12-02) : oui**
