@@ -33,6 +33,12 @@ final class DiagnosticSession: NSObject, ObservableObject {
     private var awaitedSubscriptions: Set<String> = []
     private var probe: HandshakeProbe?
     private var probeTimer: DispatchWorkItem?
+    /// How many of the last `lines` were logged since the app was launched.
+    private var linesSinceLaunch = 0
+
+    /// The journal is saved, so that a crash or a closed app does not lose it.
+    private let savedJournal = "journal"
+    private let keptLines = 600
 
     private let service = CBUUID(string: "FE86")
     private let answerDelay: TimeInterval = 5
@@ -46,18 +52,28 @@ final class DiagnosticSession: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        lines = UserDefaults.standard.stringArray(forKey: savedJournal) ?? []
         logHeader()
         central = CBCentralManager(delegate: self, queue: nil)
     }
 
     var logText: String { lines.joined(separator: "\n") }
 
+    /// The journal without what an earlier launch left in it.
+    var linesOfThisLaunch: [String] { Array(lines.suffix(linesSinceLaunch)) }
+
     func log(_ message: String) {
-        lines.append("\(clock.string(from: Date()))  \(message)")
+        var new = lines
+        new.append("\(clock.string(from: Date()))  \(message)")
+        new.removeFirst(max(0, new.count - keptLines))
+        lines = new
+        linesSinceLaunch += 1
+        UserDefaults.standard.set(new, forKey: savedJournal)
     }
 
     func clearLog() {
         lines = []
+        linesSinceLaunch = 0
         logHeader()
     }
 
@@ -70,8 +86,11 @@ final class DiagnosticSession: NSObject, ObservableObject {
         let model = withUnsafeBytes(of: info.machine) {
             String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
         }
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
         log("Diagnostic Montre \(version), iOS \(system.majorVersion).\(system.minorVersion)."
-            + "\(system.patchVersion), \(model)")
+            + "\(system.patchVersion), \(model), le \(day.string(from: Date()))")
     }
 
     func scan() {
@@ -231,7 +250,14 @@ final class DiagnosticSession: NSObject, ObservableObject {
 
     private func add(_ found: CBPeripheral, name: String?, note: String) {
         guard let name, !devices.contains(where: { $0.id == found.identifier }) else { return }
-        devices.append(FoundDevice(peripheral: found, name: name, note: note))
+        let device = FoundDevice(peripheral: found, name: name, note: note)
+        // Huawei devices go first: the list of nearby devices can be long.
+        func isHuawei(_ name: String) -> Bool { name.localizedCaseInsensitiveContains("huawei") }
+        if isHuawei(name) {
+            devices.insert(device, at: devices.prefix { isHuawei($0.name) }.count)
+        } else {
+            devices.append(device)
+        }
     }
 
     private func hex(_ bytes: [UInt8]) -> String {
@@ -241,8 +267,19 @@ final class DiagnosticSession: NSObject, ObservableObject {
 
 extension DiagnosticSession: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        status = central.state == .poweredOn ? "Prêt" : "Bluetooth indisponible"
-        log("État Bluetooth : \(central.state.rawValue)")
+        switch central.state {
+        case .poweredOn: status = "Prêt"
+        case .poweredOff: status = "Bluetooth éteint"
+        case .unauthorized: status = "Bluetooth refusé (voir Réglages)"
+        default: status = "Bluetooth indisponible"
+        }
+        log("État Bluetooth : \(central.state.rawValue) (\(status))")
+        // Without Bluetooth there is no disconnection callback to rely on.
+        if central.state != .poweredOn {
+            peripheral = nil
+            devices = []
+            forgetConnection()
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover found: CBPeripheral,
@@ -277,6 +314,10 @@ extension DiagnosticSession: CBPeripheralDelegate {
         if let error { log("Erreur services : \(error.localizedDescription)") }
         let services = peripheral.services ?? []
         log("Services : \(services.map { $0.uuid.uuidString }.joined(separator: ", "))")
+        if error == nil, !services.contains(where: { $0.uuid == service }) {
+            status = "Pas de service FE86"
+            log("Pas de service FE86 : ce n'est sans doute pas la montre")
+        }
         for found in services { peripheral.discoverCharacteristics(nil, for: found) }
     }
 

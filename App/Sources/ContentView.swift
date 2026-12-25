@@ -121,7 +121,7 @@ private struct HealthTab: View {
     @ObservedObject var session: DiagnosticSession
 
     private var results: [String] {
-        session.lines.filter { $0.contains("Apple Santé :") }
+        session.linesOfThisLaunch.filter { $0.contains("Apple Santé :") }
     }
 
     var body: some View {

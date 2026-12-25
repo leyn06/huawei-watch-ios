@@ -51,4 +51,6 @@ HealthKit et si iOS a accepté la demande. Aucune donnée de santé n'est lue ni
    montre. Les lignes **Bilan** du journal donnent le résultat. Les boutons
    d'envoi manuel sont toujours là.
 3. Toucher **Copier le journal** dans l'onglet Journal. Il peut contenir des identifiants d'appareil :
-   le vérifier avant de le partager publiquement.
+   le vérifier avant de le partager publiquement. Le journal est enregistré sur
+   le téléphone, il devrait donc rester après un plantage ou la fermeture de
+   l'app ; **Effacer** le vide.

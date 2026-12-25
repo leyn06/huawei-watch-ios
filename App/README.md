@@ -50,4 +50,5 @@ and whether iOS accepted the request. No health data is read or written.
    starting with **Bilan** in the journal give the result. The manual send
    buttons are still there.
 3. Tap **Copier le journal** in the Journal tab. The log can contain device identifiers: check it
-   before sharing it publicly.
+   before sharing it publicly. The journal is saved on the phone, so it should
+   still be there after a crash or after closing the app; **Effacer** empties it.
