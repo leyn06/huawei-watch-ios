@@ -150,8 +150,14 @@ private struct LogTab: View {
 
     var body: some View {
         NavigationView {
-            ScrollView {
-                LogCard(lines: session.lines).padding()
+            // The saved journal can be long: keep the newest lines in view.
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LogCard(lines: session.lines).padding()
+                    Color.clear.frame(height: 1).id("end")
+                }
+                .onAppear { proxy.scrollTo("end", anchor: .bottom) }
+                .onChange(of: session.lines.count) { _ in proxy.scrollTo("end", anchor: .bottom) }
             }
             .safeAreaInset(edge: .bottom) { actions }
             .background(Backdrop())
